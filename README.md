@@ -114,6 +114,7 @@ scripts/build-phone.sh --release                 # cross-build for the phone
 scripts/make-release.sh                          # the release tarball
 PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the phone's ~/.local
 cargo test                                       # the unit tests (vault format, duplicates, dates, …)
+GALLERYCTRL_TEST_LIB=<dir> cargo test -- --test-threads=1  # also end to end on a synthetic library
 python3 -I scripts/i18n.py table . <android-res> # the translation tables from the Android app's strings
 sh scripts/gresource.sh                          # the resource list after adding an icon
 ```

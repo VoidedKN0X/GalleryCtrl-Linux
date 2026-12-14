@@ -244,3 +244,54 @@ pub fn delete_all() {
     crate::events::send(crate::events::Event::Vault);
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Moves synthetic photos and a video into a test vault and back (GALLERYCTRL_TEST_LIB).
+    #[test]
+    fn add_view_restore() {
+        let Ok(lib) = std::env::var("GALLERYCTRL_TEST_LIB") else { return };
+        let tmp = std::env::temp_dir().join(format!("gc-vault-{}", std::process::id()));
+        let work = tmp.join("lib");
+        std::fs::create_dir_all(&work).unwrap();
+        for f in ["Camera/IMG_0003.jpg", "Videos/clip.mp4", "Animations/spin.gif"] {
+            std::fs::copy(std::path::Path::new(&lib).join(f), work.join(std::path::Path::new(f).file_name().unwrap())).unwrap();
+        }
+        unsafe {
+            std::env::set_var("GALLERYCTRL_DATA", tmp.join("data"));
+            std::env::set_var("GALLERYCTRL_LIBRARY", &work);
+            std::env::set_var("XDG_CACHE_HOME", tmp.join("cache"));
+        }
+        load();
+        let items = crate::media::library::folder_items(&work);
+        assert_eq!(items.len(), 3);
+        let stored = add(&items);
+        assert_eq!(stored.len(), 3);
+        let e = entries();
+        assert_eq!(e.len(), 3);
+        // The index is encrypted: no names in it.
+        let index = std::fs::read(dir().join("index.bin")).unwrap();
+        assert!(crate::media::meta::find(&index, b"IMG_0003").is_none());
+        *ENTRIES.lock().unwrap() = None;
+        load();
+        assert_eq!(entries().len(), 3);
+        for x in entries() {
+            assert!(thumbnail(&x).is_some(), "thumb {}", x.name);
+            let mut r = reader(&x).unwrap();
+            assert_eq!(r.read_all().unwrap(), std::fs::read(work.join(&x.name)).unwrap());
+        }
+        let photo = entries().into_iter().find(|x| x.name == "IMG_0003.jpg").unwrap();
+        assert!(image(&photo, 512).is_some());
+        assert!(restore(&photo));
+        assert_eq!(std::fs::read(work.join("GalleryCtrl/IMG_0003.jpg")).unwrap(), std::fs::read(work.join("IMG_0003.jpg")).unwrap());
+        assert_eq!(entries().len(), 2);
+        let clip = entries().into_iter().find(|x| x.is_video()).unwrap();
+        let r = std::sync::Arc::new(Mutex::new(reader(&clip).unwrap()));
+        assert!(video::frame(&video::Src::Vault(r), 128).is_some(), "video from the encrypted file");
+        delete_all();
+        assert!(entries().is_empty());
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+}

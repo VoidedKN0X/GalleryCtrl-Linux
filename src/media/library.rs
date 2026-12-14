@@ -500,3 +500,51 @@ pub fn folder_items(dir: &Path) -> Vec<MediaItem> {
     out.sort_by(|a, b| b.date.cmp(&a.date).then(b.name.cmp(&a.name)));
     out
 }
+
+#[cfg(test)]
+mod lib_tests {
+    use super::*;
+
+    /// Reads a synthetic library (GALLERYCTRL_TEST_LIB) end to end: scan, EXIF dates, thumbnails,
+    /// animation frames and video frames. Skipped without one.
+    #[test]
+    fn synthetic_library() {
+        let Ok(dir) = std::env::var("GALLERYCTRL_TEST_LIB") else { return };
+        let cache = std::env::temp_dir().join(format!("gc-thumbs-{}", std::process::id()));
+        unsafe { std::env::set_var("XDG_CACHE_HOME", &cache) };
+        let mut known = HashMap::new();
+        let (mut out, mut dirs) = (vec![], vec![]);
+        walk(Path::new(&dir), &mut out, &mut dirs, &mut known, 0);
+        assert!(out.len() > 50, "{}", out.len());
+        let cam = out.iter().find(|i| i.name == "IMG_0000.jpg").unwrap();
+        assert_eq!((cam.width, cam.height), (1600, 1200));
+        assert_eq!(super::super::meta::read_exif(&cam.path).unwrap().lat_lon.map(|(a, _)| a.round()), Some(51.0));
+        for name in ["IMG_0001.jpg", "view_0.png", "spin.gif", "spin.webp", "clip.mp4", "ball.webm"] {
+            let i = out.iter().find(|i| i.name == name).unwrap();
+            let t = crate::media::thumbs::load_blocking(&i.path, i.mime, i.mtime, 128);
+            assert!(t.is_some(), "thumbnail of {name}");
+            // From the store the second time.
+            assert!(crate::media::thumbs::load_blocking(&i.path, i.mime, i.mtime, 128).is_some());
+        }
+        let gif = out.iter().find(|i| i.name == "spin.gif").unwrap();
+        let rx = crate::media::decode::animate(Some(gif.path.clone()), None);
+        let f1 = rx.recv_blocking().expect("first frame");
+        assert!(f1.delay_us > 0);
+        rx.recv_blocking().expect("second frame");
+        let still = out.iter().find(|i| i.name == "still.webp").unwrap();
+        assert!(crate::media::decode::animate(Some(still.path.clone()), None).recv_blocking().is_err());
+        let v = video::info(&out.iter().find(|i| i.name == "clip.mp4").unwrap().path).unwrap();
+        assert_eq!((v.width, v.height, v.duration_ms / 1000), (640, 360, 5));
+        // The burst of three near-identical shots is one group, the largest first.
+        let groups = crate::media::duplicates::find(&out, &|_| {});
+        let burst = groups.iter().find(|g| g.iter().any(|i| i.name.starts_with("burst"))).expect("burst group");
+        assert_eq!(burst.len(), 3);
+        assert_eq!(burst[0].name, "burst_0.jpg");
+        assert_eq!(groups.len(), 2, "the burst, and the GIF and WebP of the same animation");
+        // On this day: the 2023 and 2020 photos of today's date.
+        let m = crate::media::onthisday::select(&out, crate::media::onthisday::today());
+        assert_eq!(m.len(), 5);
+        assert_eq!(m[0].1.0, 2023);
+        std::fs::remove_dir_all(cache).ok();
+    }
+}
