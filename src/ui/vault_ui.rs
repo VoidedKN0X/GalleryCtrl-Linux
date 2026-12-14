@@ -48,7 +48,7 @@ fn page(win: &Window) -> adw::NavigationPage {
     let hint = label(t("Encrypted with a key in this phone's keyring. Tap an item to view, restore or delete it."), &["dim-label", "caption"]);
     hint.set_margin_start(16);
     hint.set_margin_end(16);
-    let grid = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).min_children_per_line(3).max_children_per_line(3).homogeneous(true).column_spacing(2).row_spacing(2).build();
+    let grid = gtk::Grid::builder().column_homogeneous(true).column_spacing(2).row_spacing(2).build();
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     let inner = vbox(6);
@@ -67,7 +67,7 @@ fn page(win: &Window) -> adw::NavigationPage {
             }
             let entries = vault::entries();
             stack.set_visible_child_name(if entries.is_empty() { "empty" } else { "grid" });
-            for e in entries {
+            for (k, e) in entries.into_iter().enumerate() {
                 let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).build();
                 let o = gtk::Overlay::new();
                 o.add_css_class("tile");
@@ -91,7 +91,7 @@ fn page(win: &Window) -> adw::NavigationPage {
                         }
                     });
                 }
-                if std::env::var("GALLERYCTRL_VAULT_ITEM").ok().and_then(|v| v.parse::<usize>().ok()) == Some(grid.observe_children().n_items() as usize) {
+                if std::env::var("GALLERYCTRL_VAULT_ITEM").ok().and_then(|v| v.parse::<usize>().ok()) == Some(k) {
                     unsafe { std::env::remove_var("GALLERYCTRL_VAULT_ITEM") };
                     let (w2, e2) = (w.clone(), e.clone());
                     glib::idle_add_local_once(move || viewer(&w2, e2));
@@ -100,7 +100,8 @@ fn page(win: &Window) -> adw::NavigationPage {
                 let (w2, e2) = (w.clone(), e.clone());
                 click.connect_released(move |_, _, _, _| viewer(&w2, e2.clone()));
                 frame.add_controller(click);
-                grid.append(&frame);
+                frame.set_hexpand(true);
+                grid.attach(&frame, (k % 3) as i32, (k / 3) as i32, 1, 1);
             }
         })
     };

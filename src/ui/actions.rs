@@ -108,7 +108,17 @@ pub fn sheet(win: &Window, title: Option<&str>) -> (adw::Dialog, gtk::ListBox) {
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     d.present(Some(win.widget()));
+    let l2 = list.clone();
+    glib::idle_add_local_once(move || fit(&l2));
     (d, list)
+}
+
+/// Makes a sheet as tall as its rows (up to a limit), after rows were added.
+pub fn fit(list: &gtk::ListBox) {
+    let (_, nat, _, _) = list.measure(gtk::Orientation::Vertical, 456);
+    if let Some(sc) = list.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() {
+        sc.set_min_content_height((nat + 16).min(560));
+    }
 }
 
 pub fn sheet_row(d: &adw::Dialog, list: &gtk::ListBox, title: &str, sub: Option<&str>, icon_name: &str, on: impl Fn() + 'static) -> adw::ActionRow {

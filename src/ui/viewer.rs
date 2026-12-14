@@ -603,6 +603,7 @@ pub fn info_sheet(win: &Window, item: &MediaItem) {
             if let Some((la, lo)) = e.lat_lon {
                 row(t("Location"), &format!("{la:.5}, {lo:.5}"));
             }
+            crate::ui::actions::fit(&list);
         });
     }
 }
