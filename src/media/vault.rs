@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The private vault (Vault.kt): photos and videos moved here are encrypted inside GalleryCtrl's
+//! own storage (~/.local/share/galleryctrl/vault), and the originals are deleted from the library
+//! after you confirm.
+//!
+//! - Every file (`<id>.gcv`) has its own random AES-256 key, wrapped by the vault key in the
+//!   keyring, and is encrypted in 64 KB pieces ([vaultformat]). Videos stream straight from the
+//!   encrypted file (play and seek, no decrypted copy), and restoring copies piece by piece.
+//! - Every entry has a small encrypted thumbnail (`<id>.thumb`), so the grid never decrypts the
+//!   originals. The list of what's in the vault (`index.bin`) is encrypted too.
+//! - Photos are decrypted in memory only. Deleting everything ("Forgot PIN?") deletes the key too.
+
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use gtk::prelude::*;
+use gtk::{gdk, glib};
+use rand::RngCore;
+use serde::{Deserialize, Serialize};
+
+use crate::data::{keys, paths};
+use crate::media::library::MediaItem;
+use crate::media::vaultformat::{self, ChunkedReader};
+use crate::media::{decode, video};
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct VaultEntry {
+    pub id: String,
+    pub name: String,
+    pub mime: String,
+    pub date: i64,
+    pub size: u64,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl VaultEntry {
+    pub fn is_video(&self) -> bool {
+        self.mime.starts_with("video/")
+    }
+}
+
+const THUMB_PX: u32 = 384;
+
+static ENTRIES: Mutex<Option<Vec<VaultEntry>>> = Mutex::new(None);
+/// Adds, removes and restores happen one at a time.
+static OP: Mutex<()> = Mutex::new(());
+
+pub fn dir() -> PathBuf {
+    let d = paths::files_dir().join("vault");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+fn chunked(id: &str) -> PathBuf {
+    dir().join(format!("{id}.gcv"))
+}
+fn thumb_file(id: &str) -> PathBuf {
+    dir().join(format!("{id}.thumb"))
+}
+
+/// What's in the vault; empty until [load] ran.
+pub fn entries() -> Vec<VaultEntry> {
+    ENTRIES.lock().unwrap().clone().unwrap_or_default()
+}
+
+/// Reads the encrypted index (worker thread). Without the key (keyring locked) it stays unread.
+pub fn load() {
+    let _op = OP.lock().unwrap_or_else(|e| e.into_inner());
+    let index = dir().join("index.bin");
+    // Half-written files from an add that was cut off.
+    if let Ok(rd) = std::fs::read_dir(dir()) {
+        for e in rd.flatten() {
+            if e.file_name().to_string_lossy().ends_with(".tmp") {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    let list = if index.exists() {
+        let Some(key) = keys::get(false) else { return };
+        match std::fs::read(&index).ok().and_then(|b| vaultformat::open_sealed(&key, &b)).and_then(|b| serde_json::from_slice::<Vec<VaultEntry>>(&b).ok()) {
+            Some(l) => l,
+            None => {
+                // Never overwrite an index that can't be read right now: keep it aside.
+                let _ = std::fs::rename(&index, dir().join(format!("index.unreadable-{}.bin", paths::now_ms())));
+                vec![]
+            }
+        }
+    } else {
+        vec![]
+    };
+    *ENTRIES.lock().unwrap() = Some(list);
+    crate::events::send(crate::events::Event::Vault);
+}
+
+fn save(key: &[u8; 32], list: Vec<VaultEntry>) -> std::io::Result<()> {
+    let sealed = vaultformat::seal(key, &serde_json::to_vec(&list).unwrap_or_default());
+    paths::write_atomic(&dir().join("index.bin"), &sealed)?;
+    *ENTRIES.lock().unwrap() = Some(list);
+    crate::events::send(crate::events::Event::Vault);
+    Ok(())
+}
+
+fn new_id() -> String {
+    let mut b = [0u8; 16];
+    rand::thread_rng().fill_bytes(&mut b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    format!("{}-{}-{}-{}-{}", &h[..8], &h[8..12], &h[12..16], &h[16..20], &h[20..])
+}
+
+fn write_thumb(key: &[u8; 32], id: &str, t: &gdk::Texture) {
+    let png = t.save_to_png_bytes();
+    let _ = vaultformat::write_file(&thumb_file(id), key, |w| w.write_all(&png));
+}
+
+/// Encrypts copies of [items] into the vault, each with an encrypted thumbnail. Returns the items
+/// stored (their originals are deleted next). Worker thread.
+pub fn add(items: &[MediaItem]) -> Vec<MediaItem> {
+    let _op = OP.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(key) = keys::get(true) else { return vec![] };
+    if ENTRIES.lock().unwrap().is_none() {
+        drop(_op);
+        load();
+        return add(items);
+    }
+    let mut list = entries();
+    let mut done = vec![];
+    for i in items {
+        let id = new_id();
+        let ok = vaultformat::write_file(&chunked(&id), &key, |w| {
+            let mut f = std::fs::File::open(&i.path)?;
+            std::io::copy(&mut f, w).map(|_| ())
+        });
+        if ok.is_err() {
+            let _ = std::fs::remove_file(chunked(&id));
+            continue;
+        }
+        if let Some(t) = crate::media::thumbs::load_blocking(&i.path, i.mime, i.mtime, THUMB_PX) {
+            write_thumb(&key, &id, &t);
+        }
+        list.push(VaultEntry { id, name: i.name.clone(), mime: i.mime.to_string(), date: i.date, size: i.size, width: i.width, height: i.height });
+        done.push(i.clone());
+    }
+    if !done.is_empty() && save(&key, list).is_err() {
+        return vec![];
+    }
+    done
+}
+
+/// A reader of [e]'s plaintext (videos stream from it).
+pub fn reader(e: &VaultEntry) -> Option<ChunkedReader> {
+    let key = keys::get(false)?;
+    ChunkedReader::open(&chunked(&e.id), &key).ok()
+}
+
+/// A photo from the vault, decrypted in memory, at most [max_edge] on its longer side.
+pub fn image(e: &VaultEntry, max_edge: u32) -> Option<gdk::Texture> {
+    let bytes = reader(e)?.read_all().ok()?;
+    decode::load(decode::Source::Bytes(glib::Bytes::from_owned(bytes)), max_edge).ok()
+}
+
+/// The decrypted bytes of a photo, for animations.
+pub fn bytes(e: &VaultEntry) -> Option<glib::Bytes> {
+    Some(glib::Bytes::from_owned(reader(e)?.read_all().ok()?))
+}
+
+/// The small thumbnail, from the encrypted thumbnail file (made from the file when missing).
+pub fn thumbnail(e: &VaultEntry) -> Option<gdk::Texture> {
+    let key = keys::get(false)?;
+    if let Some(t) = ChunkedReader::open(&thumb_file(&e.id), &key).and_then(|mut r| r.read_all()).ok().and_then(|b| gdk::Texture::from_bytes(&glib::Bytes::from_owned(b)).ok()) {
+        return Some(t);
+    }
+    let t = if e.is_video() {
+        let r = reader(e)?;
+        video::frame(&video::Src::Vault(std::sync::Arc::new(Mutex::new(r))), THUMB_PX)
+    } else {
+        image(e, THUMB_PX)
+    }?;
+    if entries().iter().any(|x| x.id == e.id) {
+        write_thumb(&key, &e.id, &t);
+    }
+    Some(t)
+}
+
+/// Where restored items go: Pictures/GalleryCtrl or Videos/GalleryCtrl.
+fn restore_dir(video: bool) -> PathBuf {
+    if let Ok(v) = std::env::var("GALLERYCTRL_LIBRARY") {
+        if let Some(first) = v.split(':').find(|s| !s.is_empty()) {
+            return PathBuf::from(first).join("GalleryCtrl");
+        }
+    }
+    let d = if video { glib::UserDirectory::Videos } else { glib::UserDirectory::Pictures };
+    glib::user_special_dir(d).unwrap_or_else(|| glib::home_dir().join(if video { "Videos" } else { "Pictures" })).join("GalleryCtrl")
+}
+
+/// Puts an entry back in the library and removes it from the vault, piece by piece straight from
+/// the encrypted file. False if it failed: the entry stays and nothing half-written is left.
+pub fn restore(e: &VaultEntry) -> bool {
+    let dest = restore_dir(e.is_video());
+    if std::fs::create_dir_all(&dest).is_err() {
+        return false;
+    }
+    let name = crate::media::edits::clean(&e.name, 255).unwrap_or_else(|| format!("restored.{}", e.mime.split('/').nth(1).unwrap_or("bin")));
+    let to = crate::media::edits::free_name(&dest, &name);
+    let tmp = dest.join(format!(".{name}.galleryctrl-part"));
+    let ok = (|| -> std::io::Result<()> {
+        let mut r = reader(e).ok_or_else(|| std::io::Error::other("no key"))?;
+        let mut f = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
+        r.copy_to(&mut f)?;
+        let f = f.into_inner().map_err(|x| x.into_error())?;
+        let _ = f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_millis(e.date.max(0) as u64));
+        f.sync_all()?;
+        std::fs::rename(&tmp, &to)
+    })();
+    if ok.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return false;
+    }
+    remove(e);
+    true
+}
+
+/// Deletes one entry for good.
+pub fn remove(e: &VaultEntry) {
+    let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
+    let Some(key) = keys::get(false) else { return };
+    let _ = std::fs::remove_file(chunked(&e.id));
+    let _ = std::fs::remove_file(thumb_file(&e.id));
+    let _ = save(&key, entries().into_iter().filter(|x| x.id != e.id).collect());
+}
+
+/// Deletes every file in the vault and its key: what's left on disk can't be decrypted any more.
+pub fn delete_all() {
+    let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
+    if let Ok(rd) = std::fs::read_dir(dir()) {
+        for e in rd.flatten() {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    keys::delete();
+    *ENTRIES.lock().unwrap() = Some(vec![]);
+    crate::events::send(crate::events::Event::Vault);
+}
+

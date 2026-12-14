@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! GalleryCtrl's settings (AppSettings.kt), in ~/.config/galleryctrl/settings.json.
+
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+
+use crate::data::paths;
+
+/// Seconds away before the app lock asks again; -1 = only when the app restarts (LockTimeout).
+pub const LOCK_TIMEOUTS: [i64; 6] = [0, 60, 300, 900, 3600, -1];
+/// The Android names of [LOCK_TIMEOUTS], as the settings file has them.
+pub const LOCK_NAMES: [&str; 6] = ["IMMEDIATELY", "MINUTE_1", "MINUTES_5", "MINUTES_15", "HOUR_1", "RESTART"];
+/// Slideshow seconds per photo (SlideInterval S2, S4, S8).
+pub const SLIDES: [u32; 3] = [2, 4, 8];
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    /// Photos per row, 2 to 6.
+    pub columns: u32,
+    pub on_this_day: bool,
+    /// Seconds per photo in a slideshow.
+    pub slide_seconds: u32,
+    /// The vault asks for the app PIN (when the app lock is on).
+    pub lock_vault: bool,
+    pub lock_timeout: i64,
+    /// Kept for settings files from Android (Linux has no such switches; see the README).
+    pub hide_screenshots: bool,
+    pub hide_recents: bool,
+    /// Folders (ids) left out of Photos, Albums, search, On this day and duplicates.
+    pub hidden_albums: Vec<i64>,
+    /// Folders shown first in Albums, in this order.
+    pub pinned_albums: Vec<i64>,
+    /// Folders added to the library besides Pictures and Videos.
+    pub extra_folders: Vec<String>,
+    /// Pictures and Videos are in the library (the user can take them out).
+    pub use_xdg_folders: bool,
+    /// System, Light, Dark or Black.
+    pub theme: String,
+    /// "Colour from wallpaper": the phone's accent instead of GalleryCtrl's orange.
+    pub system_accent: bool,
+    pub reduce_transparency: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            columns: 4,
+            on_this_day: true,
+            slide_seconds: 4,
+            lock_vault: true,
+            lock_timeout: 0,
+            hide_screenshots: false,
+            hide_recents: false,
+            hidden_albums: vec![],
+            pinned_albums: vec![],
+            extra_folders: vec![],
+            use_xdg_folders: true,
+            theme: "system".into(),
+            system_accent: false,
+            reduce_transparency: false,
+        }
+    }
+}
+
+static CACHE: Mutex<Option<Settings>> = Mutex::new(None);
+
+fn path() -> std::path::PathBuf {
+    paths::config_dir().join("settings.json")
+}
+
+fn clean(mut s: Settings) -> Settings {
+    s.columns = s.columns.clamp(2, 6);
+    if !SLIDES.contains(&s.slide_seconds) {
+        s.slide_seconds = 4;
+    }
+    if !LOCK_TIMEOUTS.contains(&s.lock_timeout) {
+        s.lock_timeout = 0;
+    }
+    let mut seen = std::collections::HashSet::new();
+    s.pinned_albums.retain(|x| seen.insert(*x));
+    s
+}
+
+pub fn load() -> Settings {
+    let mut c = CACHE.lock().unwrap();
+    if let Some(s) = c.as_ref() {
+        return s.clone();
+    }
+    let s: Settings = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let s = clean(s);
+    *c = Some(s.clone());
+    s
+}
+
+/// Saves a change; returns the settings after it. A failing disk drops the change from the file
+/// but never closes the app.
+pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
+    let mut s = load();
+    f(&mut s);
+    let s = clean(s);
+    *CACHE.lock().unwrap() = Some(s.clone());
+    let _ = paths::write_atomic(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
+    s
+}
+
+/// Back to the defaults ("Forgot PIN?").
+pub fn reset() {
+    update(|s| *s = Settings::default());
+}
+
+pub fn lock_name(seconds: i64) -> &'static str {
+    LOCK_TIMEOUTS.iter().position(|x| *x == seconds).map(|i| LOCK_NAMES[i]).unwrap_or("IMMEDIATELY")
+}
+
+pub fn lock_from_name(n: &str) -> Option<i64> {
+    LOCK_NAMES.iter().position(|x| *x == n).map(|i| LOCK_TIMEOUTS[i])
+}

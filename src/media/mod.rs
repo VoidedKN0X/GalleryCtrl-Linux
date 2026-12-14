@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: GPL-3.0-only
+pub mod decode;
+pub mod duplicates;
+pub mod edits;
+pub mod library;
+pub mod meta;
+pub mod mime;
+pub mod onthisday;
+pub mod storage;
+pub mod thumbs;
+pub mod vault;
+pub mod vaultformat;
+pub mod video;

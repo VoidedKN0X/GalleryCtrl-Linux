@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! GalleryCtrl for Linux phones: a private, offline gallery for your photos and videos, with an
+//! encrypted vault, on GTK4/libadwaita. It never goes online.
+
+mod app;
+mod data;
+mod events;
+mod i18n;
+mod media;
+mod rt;
+mod theme;
+mod ui;
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use adw::prelude::*;
+use gtk::{gio, glib};
+
+pub const APP_ID: &str = "com.vknxworks.GalleryCtrl";
+
+const HELP: &str = "Usage: galleryctrl [FILE...] [--albums] [--pick [--multiple] [--type TYPE]...]
+
+  FILE...          show a photo or video (with the others in its folder to swipe through)
+  --albums         open the Albums tab
+  --pick           choose photos or videos for another app or a script: the chosen files'
+                   URIs are printed, one per line (exit status 1 when cancelled)
+  --multiple       with --pick: allow choosing several
+  --type TYPE      with --pick: only these types (image/*, video/*, image/jpeg, ...)
+";
+
+fn main() -> glib::ExitCode {
+    let _ = rt::rt();
+    gio::resources_register_include!("galleryctrl.gresource").expect("bundled resources");
+    let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
+    app.connect_startup(|app| {
+        app::set(app);
+        events::init();
+        let _ = media::video::init();
+        if let Some(display) = gtk::gdk::Display::default() {
+            gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/GalleryCtrl/icons");
+        }
+        let s = data::settings::load();
+        theme::init("/com/vknxworks/GalleryCtrl", &s.theme);
+        theme::set_options(s.system_accent, s.reduce_transparency);
+        let quit = gio::SimpleAction::new("quit", None);
+        quit.connect_activate(|_, _| {
+            if let Some(a) = app::get() {
+                a.quit();
+            }
+        });
+        app.add_action(&quit);
+        app.set_accels_for_action("app.quit", &["<Ctrl>q"]);
+    });
+    app.connect_command_line(|app, cl| {
+        let args: Vec<String> = cl.arguments().iter().skip(1).map(|a| a.to_string_lossy().to_string()).collect();
+        let mut pending = vec![];
+        let mut files: Vec<PathBuf> = vec![];
+        let (mut pick, mut multiple, mut types) = (false, false, vec![]);
+        let mut i = 0;
+        while i < args.len() {
+            match args[i].as_str() {
+                "--albums" => pending.push(ui::window::Pending::Tab("albums")),
+                "--photos" => pending.push(ui::window::Pending::Tab("photos")),
+                "--pick" => pick = true,
+                "--multiple" => multiple = true,
+                "--type" => {
+                    if let Some(t) = args.get(i + 1) {
+                        types.push(t.clone());
+                        i += 1;
+                    }
+                }
+                "--help" | "-h" => {
+                    cl.print_literal(HELP);
+                    return glib::ExitCode::SUCCESS;
+                }
+                a if a.starts_with("--") => {}
+                a => {
+                    if let Some(p) = cl.create_file_for_arg(a).path() {
+                        files.push(p);
+                    }
+                }
+            }
+            i += 1;
+        }
+        if !files.is_empty() {
+            pending.push(ui::window::Pending::Files(files));
+        }
+        let fresh = ui::window::Window::current().is_none();
+        if pick {
+            // The answer goes back to whoever asked, through this command line.
+            let held = Rc::new(RefCell::new(Some(cl.clone())));
+            let done: Rc<dyn Fn(Option<Vec<PathBuf>>)> = Rc::new(move |chosen| {
+                let Some(cl) = held.borrow_mut().take() else { return };
+                match &chosen {
+                    Some(paths) if !paths.is_empty() => {
+                        let text: String = paths.iter().map(|p| media::video::uri(p) + "\n").collect();
+                        cl.print_literal(&text);
+                        cl.set_exit_code(glib::ExitCode::SUCCESS);
+                    }
+                    _ => cl.set_exit_code(glib::ExitCode::FAILURE),
+                }
+                cl.done();
+                if let Some(w) = ui::window::Window::current() {
+                    if fresh {
+                        w.widget().close();
+                    } else if w.nav().visible_page().and_then(|p| p.tag()).as_deref() == Some("picker") {
+                        if let Some(p) = w.nav().visible_page() {
+                            if let Some(prev) = w.nav().previous_page(&p) {
+                                w.nav().pop_to_page(&prev);
+                            }
+                        }
+                    }
+                }
+            });
+            pending.push(ui::window::Pending::Pick(types, multiple, done));
+        }
+        activate(app, pending, pick && fresh);
+        glib::ExitCode::SUCCESS
+    });
+    let args: Vec<String> = std::env::args().collect();
+    app.run_with_args(&args)
+}
+
+fn activate(app: &adw::Application, pending: Vec<ui::window::Pending>, picker: bool) {
+    let w = match ui::window::Window::current() {
+        Some(w) => w,
+        None => {
+            let w = ui::window::Window::new(app);
+            for p in pending.clone() {
+                w.queue(p);
+            }
+            w.start(picker);
+            w.present();
+            return;
+        }
+    };
+    w.present();
+    for p in pending {
+        w.open(p);
+    }
+}

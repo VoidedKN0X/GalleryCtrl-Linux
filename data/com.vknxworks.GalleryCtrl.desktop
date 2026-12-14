@@ -1,0 +1,28 @@
+[Desktop Entry]
+Type=Application
+Name=GalleryCtrl
+GenericName=Gallery
+GenericName[nl]=Galerij
+GenericName[fr]=Galerie
+GenericName[de]=Galerie
+Comment=Private, offline gallery for your photos and videos, with an encrypted vault
+Comment[nl]=Privé, offline galerij voor je foto's en video's, met een versleutelde kluis
+Comment[fr]=Galerie privée et hors ligne pour vos photos et vidéos, avec un coffre chiffré
+Comment[de]=Private Offline-Galerie für deine Fotos und Videos, mit verschlüsseltem Tresor
+Exec=galleryctrl %U
+Icon=com.vknxworks.GalleryCtrl
+Terminal=false
+Categories=Graphics;Photography;Viewer;AudioVideo;Video;Player;GTK;
+Keywords=Photos;Pictures;Gallery;Images;Videos;Albums;Vault;Slideshow;
+MimeType=image/jpeg;image/png;image/gif;image/webp;image/heic;image/heif;image/avif;image/jxl;image/tiff;image/bmp;image/x-adobe-dng;video/mp4;video/quicktime;video/webm;video/x-matroska;video/3gpp;video/x-msvideo;video/ogg;video/mp2t;video/x-m4v;video/x-ogm+ogg;
+StartupNotify=true
+SingleMainWindow=true
+X-Purism-FormFactor=Workstation;Mobile;
+Actions=albums;
+
+[Desktop Action albums]
+Name=Albums
+Name[nl]=Albums
+Name[fr]=Albums
+Name[de]=Alben
+Exec=galleryctrl --albums
