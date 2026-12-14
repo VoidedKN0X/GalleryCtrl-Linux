@@ -41,7 +41,7 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 }
 /* No blur (slow frames, the cairo renderer): the solid bar. */
 .ctrl-tabbar.solid { background: var(--ctrl-highest); }
-.ctrl-tab { min-width: 48px; min-height: 48px; padding: 0 14px; margin: 6px 0; border-radius: 999px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
+.ctrl-tab { min-width: 20px; min-height: 48px; padding: 0 14px; margin: 6px 0; border-radius: 999px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
 .ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 18px; }
 .ctrl-tab-label { font-weight: 600; font-size: 14px; }
 
