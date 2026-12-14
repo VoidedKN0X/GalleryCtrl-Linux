@@ -49,6 +49,46 @@ pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
     if cfg!(any(test, feature = "testhooks")) { std::env::var_os(name) } else { None }
 }
 
+/// SIGTERM (logout, `kill`) quits like Quit, so shutdown runs (notifications withdrawn, files
+/// closed). The handler only writes to a pipe; a thread waiting on it asks the main loop to quit,
+/// so nothing polls.
+fn quit_on_term() {
+    use std::sync::atomic::{AtomicI32, Ordering};
+    static FD: AtomicI32 = AtomicI32::new(-1);
+    extern "C" fn on_term(_: libc::c_int) {
+        let fd = FD.load(Ordering::Relaxed);
+        if fd >= 0 {
+            // write() is async-signal-safe.
+            unsafe { libc::write(fd, b"q".as_ptr().cast(), 1) };
+        }
+    }
+    let mut p = [0; 2];
+    if unsafe { libc::pipe2(p.as_mut_ptr(), libc::O_CLOEXEC) } != 0 {
+        return;
+    }
+    FD.store(p[1], Ordering::Relaxed);
+    unsafe { libc::signal(libc::SIGTERM, on_term as *const () as libc::sighandler_t) };
+    let rd = p[0];
+    let _ = std::thread::Builder::new().name("term".into()).spawn(move || {
+        let mut b = [0u8; 1];
+        loop {
+            let n = unsafe { libc::read(rd, b.as_mut_ptr().cast(), 1) };
+            if n == 1 {
+                break;
+            }
+            if n < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+                continue;
+            }
+            return;
+        }
+        glib::MainContext::default().invoke(|| {
+            if let Some(a) = crate::app::get() {
+                a.quit();
+            }
+        });
+    });
+}
+
 fn main() -> glib::ExitCode {
     let _ = rt::rt();
     gio::resources_register_include!("galleryctrl.gresource").expect("bundled resources");
@@ -141,6 +181,7 @@ fn main() -> glib::ExitCode {
         glib::ExitCode::SUCCESS
     });
     let args: Vec<String> = std::env::args().collect();
+    quit_on_term();
     app.run_with_args(&args)
 }
 
