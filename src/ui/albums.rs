@@ -40,9 +40,10 @@ fn collection_row(icon_name: &str, title: &str, count: Option<usize>, on: impl F
 pub fn view(win: &Window) -> gtk::Widget {
     let root = vbox(0);
     root.append(&tab_title(t("Albums"), &[]));
+    // The grid's Gutter - 6 on both sides; the cards add their 6, so covers line up 20 in.
     let col = vbox(0);
-    col.set_margin_start(10);
-    col.set_margin_end(10);
+    col.set_margin_start(14);
+    col.set_margin_end(14);
     col.set_margin_bottom(120);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&adw::Clamp::builder().maximum_size(900).child(&col).build()).build();
     root.append(&sc);

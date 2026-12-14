@@ -46,7 +46,8 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 /* Shared Ctrl pieces */
 
 /* The top of a tab: "GalleryCtrl" (CtrlWordmark: titleSmall, muted) and the profile picture, 20 in. */
-headerbar.ctrl-tabhead { padding: 16px 14px 0 12px; min-height: 44px; background: var(--window-bg-color); box-shadow: none; }
+/* With the header bar's own 6 a side: the wordmark (8 margin) 20 in, the profile picture 20 from the right. */
+headerbar.ctrl-tabhead { padding: 16px 14px 0 6px; min-height: 44px; background: var(--window-bg-color); box-shadow: none; }
 .wordmark { font-weight: 600; font-size: 14px; letter-spacing: 0; color: var(--ctrl-muted); margin-left: 8px; }
 /* TabTitle: headlineSmall, semibold. */
 .tab-title { font-size: 24px; font-weight: 600; letter-spacing: -0.5px; }
@@ -80,7 +81,7 @@ headerbar.ctrl-tabhead { padding: 16px 14px 0 12px; min-height: 44px; background
 /* Sub screen top bars (ScreenTopBar): a 44 square back button with a thin edge, 14 apart from the
    title on the left (titleLarge: 18, semibold). */
 headerbar.ctrl-backbar { padding: 12px 14px 8px 14px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
-headerbar.ctrl-backbar .square-button { margin-right: 14px; }
+headerbar.ctrl-backbar .start > .square-button { margin-right: 14px; }
 headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
 .back-title { font-size: 18px; font-weight: 600; }
 
@@ -104,7 +105,7 @@ headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
 .accent-text, .accent-text label { color: var(--accent-color); }
 .accent-icon { color: var(--accent-color); }
 /* Albums */
-.collection-row { padding: 12px 6px; border-radius: 14px; color: var(--window-fg-color); }
+.collection-row { padding: 12px 12px; border-radius: 14px; color: var(--window-fg-color); }
 .album-cover, .album-cover .tile { border-radius: 18px; }
 .album-cover picture { border-radius: 18px; }
 .pin-badge { color: #FFFFFF; background: rgba(0,0,0,0.45); border-radius: 999px; padding: 5px; }
