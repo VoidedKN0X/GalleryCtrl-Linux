@@ -2,6 +2,7 @@
 pub mod actions;
 pub mod albums;
 pub mod blurbar;
+#[cfg(feature = "testhooks")]
 pub mod frametest;
 pub mod grid;
 pub mod home;

@@ -143,3 +143,6 @@ levelbar.share-bar trough { min-height: 6px; }
 }
 .egg-pill { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); border-radius: 999px; padding: 12px 20px; font-size: 16px; font-weight: 600; margin: 18px 24px 0 24px; }
 .egg-pill.pop { animation: egg-pop 2700ms ease-out 1 forwards; }
+
+/* What the floating bar blurs lies on the page background (blurbar.rs), like Haze's backgroundColor. */
+.ctrl-blur-source { background-color: var(--window-bg-color); }

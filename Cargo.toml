@@ -26,6 +26,10 @@ pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 oo7 = { version = "0.7", default-features = false, features = ["tokio", "native_crypto"] }
 libc = "0.2"
 
+[features]
+# Test runs only (screen hooks, mock data, frame measurements): never in release builds.
+testhooks = []
+
 [build-dependencies]
 glib-build-tools = "0.22"
 

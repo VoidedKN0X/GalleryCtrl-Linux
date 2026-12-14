@@ -17,7 +17,7 @@ cat > "$R/install.sh" <<'INST'
 set -eu
 cd "$(dirname "$0")"
 mkdir -p ~/.local/bin ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
-install -m 755 galleryctrl ~/.local/bin/
+install -m 755 galleryctrl ~/.local/bin/galleryctrl.new && mv -f ~/.local/bin/galleryctrl.new ~/.local/bin/galleryctrl
 sed "s#^Exec=galleryctrl#Exec=$HOME/.local/bin/galleryctrl#" com.vknxworks.GalleryCtrl.desktop > ~/.local/share/applications/com.vknxworks.GalleryCtrl.desktop
 install -m 644 com.vknxworks.GalleryCtrl.png ~/.local/share/icons/hicolor/256x256/apps/
 pkill -x galleryctrl 2>/dev/null || true

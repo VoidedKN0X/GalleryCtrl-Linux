@@ -85,13 +85,13 @@ pub fn view(win: &Window) -> gtk::Widget {
     recompute();
     // For checking on a device: GALLERYCTRL_SELECT=3 selects the first photos once the library is
     // in, GALLERYCTRL_ACTION=vault|delete|favourite|more then uses the selection bar.
-    if let Ok(n) = std::env::var("GALLERYCTRL_SELECT").map(|v| v.parse::<usize>().unwrap_or(1)) {
+    if let Ok(n) = crate::test_env("GALLERYCTRL_SELECT").map(|v| v.parse::<usize>().unwrap_or(1)) {
         let (g, w) = (grid.clone(), win.clone());
         glib::timeout_add_local_once(std::time::Duration::from_millis(2500), move || {
             g.select_first(n);
             let items = g.selected();
             let done: Rc<dyn Fn()> = { let g = g.clone(); Rc::new(move || g.select_first(0)) };
-            match std::env::var("GALLERYCTRL_ACTION").as_deref() {
+            match crate::test_env("GALLERYCTRL_ACTION").as_deref() {
                 Ok("vault") => crate::ui::actions::move_to_vault(&w, items),
                 Ok("delete") => crate::ui::actions::delete(&w, items, done),
                 Ok("favourite") => crate::ui::actions::toggle_favourite(&items),

@@ -91,7 +91,7 @@ fn page(win: &Window) -> adw::NavigationPage {
                         }
                     });
                 }
-                if std::env::var("GALLERYCTRL_VAULT_ITEM").ok().and_then(|v| v.parse::<usize>().ok()) == Some(k) {
+                if crate::test_env("GALLERYCTRL_VAULT_ITEM").ok().and_then(|v| v.parse::<usize>().ok()) == Some(k) {
                     unsafe { std::env::remove_var("GALLERYCTRL_VAULT_ITEM") };
                     let (w2, e2) = (w.clone(), e.clone());
                     glib::idle_add_local_once(move || viewer(&w2, e2));

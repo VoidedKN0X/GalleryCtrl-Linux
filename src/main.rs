@@ -32,7 +32,21 @@ const HELP: &str = "Usage: galleryctrl [FILE...] [--albums] [--pick [--multiple]
 
 /// A test run (GALLERYCTRL_TEST=1).
 pub fn test_mode() -> bool {
-    std::env::var("GALLERYCTRL_TEST").as_deref() == Ok("1")
+    crate::test_env("GALLERYCTRL_TEST").as_deref() == Ok("1")
+}
+
+
+/// Test runs only (the `testhooks` feature, and unit tests): an environment hook. Release builds
+/// never read these (and don't contain their names).
+#[allow(dead_code)]
+pub fn test_env(name: &str) -> Result<String, std::env::VarError> {
+    if cfg!(any(test, feature = "testhooks")) { std::env::var(name) } else { Err(std::env::VarError::NotPresent) }
+}
+
+/// [test_env] for `var_os`.
+#[allow(dead_code)]
+pub fn test_env_os(name: &str) -> Option<std::ffi::OsString> {
+    if cfg!(any(test, feature = "testhooks")) { std::env::var_os(name) } else { None }
 }
 
 fn main() -> glib::ExitCode {

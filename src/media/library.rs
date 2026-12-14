@@ -72,7 +72,7 @@ pub fn item_id(path: &Path) -> u64 {
 /// The folders the library is read from: Pictures and Videos (XDG user folders), and added ones.
 /// GALLERYCTRL_LIBRARY (folders separated by ':') replaces them, for tests.
 pub fn roots() -> Vec<PathBuf> {
-    if let Ok(v) = std::env::var("GALLERYCTRL_LIBRARY") {
+    if let Ok(v) = crate::test_env("GALLERYCTRL_LIBRARY") {
         return v.split(':').filter(|s| !s.is_empty()).map(PathBuf::from).collect();
     }
     let s = settings::load();
@@ -509,7 +509,7 @@ mod lib_tests {
     /// animation frames and video frames. Skipped without one.
     #[test]
     fn synthetic_library() {
-        let Ok(dir) = std::env::var("GALLERYCTRL_TEST_LIB") else { return };
+        let Ok(dir) = crate::test_env("GALLERYCTRL_TEST_LIB") else { return };
         let cache = std::env::temp_dir().join(format!("gc-thumbs-{}", std::process::id()));
         unsafe { std::env::set_var("XDG_CACHE_HOME", &cache) };
         let mut known = HashMap::new();

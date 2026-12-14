@@ -186,7 +186,7 @@ pub fn thumbnail(e: &VaultEntry) -> Option<gdk::Texture> {
 
 /// Where restored items go: Pictures/GalleryCtrl or Videos/GalleryCtrl.
 fn restore_dir(video: bool) -> PathBuf {
-    if let Ok(v) = std::env::var("GALLERYCTRL_LIBRARY") {
+    if let Ok(v) = crate::test_env("GALLERYCTRL_LIBRARY") {
         if let Some(first) = v.split(':').find(|s| !s.is_empty()) {
             return PathBuf::from(first).join("GalleryCtrl");
         }
@@ -252,7 +252,7 @@ mod tests {
     /// Moves synthetic photos and a video into a test vault and back (GALLERYCTRL_TEST_LIB).
     #[test]
     fn add_view_restore() {
-        let Ok(lib) = std::env::var("GALLERYCTRL_TEST_LIB") else { return };
+        let Ok(lib) = crate::test_env("GALLERYCTRL_TEST_LIB") else { return };
         let tmp = std::env::temp_dir().join(format!("gc-vault-{}", std::process::id()));
         let work = tmp.join("lib");
         std::fs::create_dir_all(&work).unwrap();

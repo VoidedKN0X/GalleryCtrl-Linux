@@ -14,14 +14,14 @@ fn ensure(p: PathBuf) -> PathBuf {
 
 /// Private app storage.
 pub fn files_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("GALLERYCTRL_DATA") {
+    if let Ok(d) = crate::test_env("GALLERYCTRL_DATA") {
         return ensure(PathBuf::from(d));
     }
     ensure(gtk::glib::user_data_dir().join("galleryctrl"))
 }
 
 pub fn config_dir() -> PathBuf {
-    if let Ok(d) = std::env::var("GALLERYCTRL_DATA") {
+    if let Ok(d) = crate::test_env("GALLERYCTRL_DATA") {
         return ensure(PathBuf::from(d).join("config"));
     }
     ensure(gtk::glib::user_config_dir().join("galleryctrl"))

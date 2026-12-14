@@ -19,7 +19,7 @@ pub fn clean(name: &str, max: usize) -> Option<String> {
 
 /// Where new folders go: in Pictures (Android allows both photos and videos there).
 pub fn new_folder_parent() -> PathBuf {
-    if let Ok(v) = std::env::var("GALLERYCTRL_LIBRARY") {
+    if let Ok(v) = crate::test_env("GALLERYCTRL_LIBRARY") {
         if let Some(first) = v.split(':').find(|s| !s.is_empty()) {
             return PathBuf::from(first);
         }

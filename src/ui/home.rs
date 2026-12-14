@@ -116,14 +116,13 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
     // It floats over the page with the page blurred behind it (blurbar.rs): Island.kt's islandBar blurs
-    // 44 dp under its 42% bar tone. GSK at 44 drops the photo grid
-    // to ~61 fps on the FP6 and 25 to ~86; 20 keeps it at ~93 fps (p95 16.6 ms, no blur ~110).
-    crate::ui::blurbar::set_radius(20.0);
+    // 44 dp (blurbar's default) under its 42% bar tone.
     let bar_blur = crate::ui::blurbar::BlurBar::new(&bar, &stack, 999.0, false);
     bar_blur.set_halign(gtk::Align::Center);
     bar_blur.set_valign(gtk::Align::End);
     overlay.add_overlay(&bar_blur);
     // GALLERYCTRL_TEST_FRAMES=12: after 12 s, scrolls the visible list for 4 s and prints the frame times.
+    #[cfg(feature = "testhooks")]
     if crate::test_mode() {
         crate::ui::frametest::schedule(&stack, "GALLERYCTRL_TEST_FRAMES");
     }
@@ -144,10 +143,10 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         win.set_select_tab(Rc::new(move |name: &str| s.set_visible_child_name(name)));
     }
     // For checking screens on a device: GALLERYCTRL_TAB=albums, GALLERYCTRL_PAGE=you|settings|…
-    if let Ok(tab) = std::env::var("GALLERYCTRL_TAB") {
+    if let Ok(tab) = crate::test_env("GALLERYCTRL_TAB") {
         stack.set_visible_child_name(&tab);
     }
-    if let Ok(p) = std::env::var("GALLERYCTRL_PAGE") {
+    if let Ok(p) = crate::test_env("GALLERYCTRL_PAGE") {
         unsafe { std::env::remove_var("GALLERYCTRL_PAGE") };
         let w = win.clone();
         // Once the app is unlocked.
