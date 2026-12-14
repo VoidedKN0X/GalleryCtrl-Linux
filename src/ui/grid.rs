@@ -77,6 +77,8 @@ struct Inner {
     drag_adding: Cell<bool>,
     drag_base: RefCell<HashSet<u64>>,
     drag_point: Cell<Option<(f64, f64)>>,
+    /// The edge auto-scroll timer runs (only during a drag-select).
+    autoscroll: Cell<bool>,
     handle: gtk::Box,
     bubble: gtk::Label,
     track: gtk::Box,
@@ -141,6 +143,7 @@ impl Grid {
             drag_adding: Cell::new(true),
             drag_base: RefCell::new(HashSet::new()),
             drag_point: Cell::new(None),
+            autoscroll: Cell::new(false),
             handle,
             bubble,
             track,
@@ -538,6 +541,7 @@ impl Inner {
             if let Some(i) = me.index_at(p.0, p.1) {
                 me.drag_to_index(i);
             }
+            me.start_autoscroll();
         });
         let me = Rc::downgrade(self);
         let end = move || {
@@ -556,19 +560,28 @@ impl Inner {
         drag.connect_drag_end(move |_, _, _| e2());
         drag.connect_cancel(move |_, _| end());
         self.list.add_controller(drag);
-        // Scrolls along near the edges.
+    }
+
+    /// Scrolls along near the edges while a drag-select runs (a frame-rate timer only then: it
+    /// stops with the drag, so an idle grid never wakes the phone).
+    fn start_autoscroll(self: &Rc<Self>) {
+        if self.autoscroll.replace(true) {
+            return;
+        }
         let me = Rc::downgrade(self);
         glib::timeout_add_local(std::time::Duration::from_millis(16), move || {
             let Some(me) = me.upgrade() else { return glib::ControlFlow::Break };
-            if let (Some(_), Some((x, y))) = (me.drag_anchor.get(), me.drag_point.get()) {
-                let h = me.list.height() as f64;
-                let speed = if y < 72.0 { -((72.0 - y) / 72.0).clamp(0.0, 1.0) * 28.0 } else if y > h - 120.0 { ((y - (h - 120.0)) / 72.0).clamp(0.0, 1.0) * 28.0 } else { 0.0 };
-                if speed != 0.0 {
-                    let a = me.scroller.vadjustment();
-                    a.set_value((a.value() + speed).clamp(0.0, a.upper() - a.page_size()));
-                    if let Some(i) = me.index_at(x, y) {
-                        me.drag_to_index(i);
-                    }
+            let (Some(_), Some((x, y))) = (me.drag_anchor.get(), me.drag_point.get()) else {
+                me.autoscroll.set(false);
+                return glib::ControlFlow::Break;
+            };
+            let h = me.list.height() as f64;
+            let speed = if y < 72.0 { -((72.0 - y) / 72.0).clamp(0.0, 1.0) * 28.0 } else if y > h - 120.0 { ((y - (h - 120.0)) / 72.0).clamp(0.0, 1.0) * 28.0 } else { 0.0 };
+            if speed != 0.0 {
+                let a = me.scroller.vadjustment();
+                a.set_value((a.value() + speed).clamp(0.0, (a.upper() - a.page_size()).max(0.0)));
+                if let Some(i) = me.index_at(x, y) {
+                    me.drag_to_index(i);
                 }
             }
             glib::ControlFlow::Continue

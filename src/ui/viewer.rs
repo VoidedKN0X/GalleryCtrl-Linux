@@ -174,6 +174,9 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
     pager.connect_turn(move |dir| {
         if let Some(v) = vw.upgrade() {
             let n = v.items.borrow().len();
+            if n == 0 {
+                return;
+            }
             let i = (v.index.get() as i64 + dir as i64).clamp(0, n as i64 - 1) as usize;
             v.index.set(i);
             v.show();
