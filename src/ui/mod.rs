@@ -9,6 +9,7 @@ pub mod photos;
 pub mod picker;
 pub mod player;
 pub mod settings;
+pub mod square;
 pub mod util;
 pub mod vault_ui;
 pub mod viewer;

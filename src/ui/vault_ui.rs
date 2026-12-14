@@ -8,6 +8,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use adw::prelude::*;
+use gtk::glib;
 
 use crate::data::{lock, settings};
 use crate::events::{self, Event};
@@ -77,7 +78,7 @@ fn page(win: &Window) -> adw::NavigationPage {
                     i.set_valign(gtk::Align::Center);
                     o.add_overlay(&i);
                 }
-                let frame = gtk::AspectFrame::builder().ratio(1.0).obey_child(false).child(&o).build();
+                let frame = crate::ui::square::Square::new(&o);
                 if let Some(t) = thumbs.borrow().get(&e.id) {
                     pic.set_paintable(Some(t));
                 } else {
@@ -89,6 +90,11 @@ fn page(win: &Window) -> adw::NavigationPage {
                             th.borrow_mut().insert(id, t);
                         }
                     });
+                }
+                if std::env::var("GALLERYCTRL_VAULT_ITEM").ok().and_then(|v| v.parse::<usize>().ok()) == Some(grid.observe_children().n_items() as usize) {
+                    unsafe { std::env::remove_var("GALLERYCTRL_VAULT_ITEM") };
+                    let (w2, e2) = (w.clone(), e.clone());
+                    glib::idle_add_local_once(move || viewer(&w2, e2));
                 }
                 let click = gtk::GestureClick::new();
                 let (w2, e2) = (w.clone(), e.clone());

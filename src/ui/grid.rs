@@ -233,8 +233,15 @@ impl Grid {
         *i.order.borrow_mut() = Rc::new(vec![]);
         *i.spec.borrow_mut() = Some((spec.sections, spec.by_day, spec.bottom));
         *i.items.borrow_mut() = Rc::new(spec.items);
+        // The place in the grid stays when the list changes (a favourite, a delete).
+        let adj = i.scroller.vadjustment();
+        let keep_at = adj.value();
         // Selected photos that are gone are dropped.
         i.rebuild();
+        if keep_at > 0.0 {
+            let a = adj.clone();
+            glib::idle_add_local_once(move || a.set_value(keep_at.min((a.upper() - a.page_size()).max(0.0))));
+        }
         let ids: HashSet<u64> = i.order.borrow().iter().map(|x| x.id).collect();
         let keep: HashSet<u64> = i.selected.borrow().iter().filter(|x| ids.contains(x)).copied().collect();
         if keep.len() != i.selected.borrow().len() {
@@ -244,6 +251,12 @@ impl Grid {
 
     pub fn selected(&self) -> Vec<MediaItem> {
         self.inner.selected_items()
+    }
+
+    /// For checking on a device: selects the first [n] photos.
+    pub fn select_first(&self, n: usize) {
+        let ids = self.inner.order.borrow().iter().take(n).map(|i| i.id).collect();
+        self.inner.set_selection(ids);
     }
 
     pub fn connect_selection(&self, f: impl Fn(usize) + 'static) {
@@ -667,7 +680,7 @@ impl Grid {
 
 /// A square thumbnail: the picture, a play badge with the length for videos, a heart for
 /// favourites and a check mark when selected (Thumb).
-pub fn thumb_tile(item: &MediaItem, px: u32, selected: bool) -> (gtk::AspectFrame, Arc<AtomicBool>) {
+pub fn thumb_tile(item: &MediaItem, px: u32, selected: bool) -> (crate::ui::square::Square, Arc<AtomicBool>) {
     let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).can_shrink(true).css_classes(["thumb"]).build();
     let o = gtk::Overlay::new();
     o.set_child(Some(&pic));
@@ -703,6 +716,5 @@ pub fn thumb_tile(item: &MediaItem, px: u32, selected: bool) -> (gtk::AspectFram
     let flag = Arc::new(AtomicBool::new(false));
     let p2 = pic.clone();
     thumbs::request(item, px, flag.clone(), move |t| p2.set_paintable(Some(&t)));
-    let f = gtk::AspectFrame::builder().ratio(1.0).obey_child(false).child(&o).build();
-    (f, flag)
+    (crate::ui::square::Square::new(&o), flag)
 }

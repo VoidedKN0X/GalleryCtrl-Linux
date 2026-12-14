@@ -126,7 +126,7 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     }
     // A hardware keyboard works too.
     let keys = gtk::EventControllerKey::new();
-    let (p2, s) = (p.clone(), on_submit);
+    let (p2, s) = (p.clone(), on_submit.clone());
     keys.connect_key_pressed(move |_, key, _, _| {
         if let Some(c) = key.to_unicode().filter(|c| c.is_ascii_digit()) {
             if p2.pin.borrow().len() < PIN_MAX {
@@ -149,6 +149,23 @@ fn pad(title: &str, on_submit: Rc<dyn Fn(String)>, fingerprint: Option<Rc<dyn Fn
     p.root.add_controller(keys);
     p.root.set_focusable(true);
     p.show_pin();
+    // For checking on a device: GALLERYCTRL_PIN=<pin> enters that PIN on every pad (twice for a
+    // new PIN), the way a finger would.
+    if let Ok(pin) = std::env::var("GALLERYCTRL_PIN") {
+        let (w, s, tries) = (p.root.downgrade(), on_submit.clone(), std::rc::Rc::new(std::cell::Cell::new(0)));
+        glib::timeout_add_local(std::time::Duration::from_millis(1500), move || {
+            let Some(root) = w.upgrade() else { return glib::ControlFlow::Break };
+            if !root.is_mapped() {
+                return glib::ControlFlow::Continue;
+            }
+            tries.set(tries.get() + 1);
+            if tries.get() > 3 {
+                return glib::ControlFlow::Break;
+            }
+            s(pin.clone());
+            glib::ControlFlow::Continue
+        });
+    }
     p
 }
 
