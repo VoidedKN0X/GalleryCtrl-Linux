@@ -33,10 +33,10 @@ struct Inner {
 
 thread_local! {
     static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
-    static TAB_BAR: RefCell<Option<gtk::Box>> = const { RefCell::new(None) };
+    static TAB_BAR: RefCell<Option<gtk::Widget>> = const { RefCell::new(None) };
 }
 
-pub fn set_tab_bar(b: &gtk::Box) {
+pub fn set_tab_bar(b: &gtk::Widget) {
     TAB_BAR.with(|t| t.replace(Some(b.clone())));
 }
 

@@ -82,7 +82,7 @@ Part of the Ctrl series by VKNXWorks.
   blocks one tone above the background. With "Colour from wallpaper" (on by default) the tones come from
   the phone's accent colour, otherwise from GalleryCtrl's own orange. Dark or light follows Phosh's
   dark-style setting or is chosen (System, Light, Dark, Black, which keeps a true-black background). The
-  floating pill tab bar is see-through (solid with Reduce transparency), the selected tab a soft accent
+  floating pill tab bar is see-through over a blur of what scrolls under it (solid with Reduce transparency), the selected tab a soft accent
   pill with its name; row icons sit in small tiles, switches are one solid accent with a white knob and
   tick when flipped, pushed screens have a square back button, and the tabs move to the header on wide
   screens. Text uses the phone's own fonts (its monospace font for labels and numbers)
@@ -131,7 +131,9 @@ Pictures and Videos, `GALLERYCTRL_TEST_KEYS=1` keeps keyring items apart from th
 too and runs as its own app (`com.vknxworks.GalleryCtrl.Test`) next to a GalleryCtrl that's already open,
 `GALLERYCTRL_TAB=albums` and `GALLERYCTRL_PAGE=you|settings|vault|duplicates|storage|onthisday|search|
 favourites|videos|lockon|lockoff|view:<n>|view:<n>:info` open a screen directly. Point `XDG_CACHE_HOME`
-somewhere else to keep test thumbnails out of the real thumbnail store.
+somewhere else to keep test thumbnails out of the real thumbnail store. `GALLERYCTRL_TEST_FRAMES=12` scrolls the visible
+grid for 4 s after 12 s and prints the frame times (`CTRL_BLUR=0` turns the blur behind the tab bar off,
+`CTRL_BLUR_RADIUS=<px>` changes its radius).
 
 ## Licence
 
@@ -155,6 +157,5 @@ which Android keeps in its media library, are kept in `~/.local/share/galleryctr
 one-time conversion of vaults from GalleryCtrl 0.6.0 and older** doesn't apply: there were never old-format
 vaults on Linux. **Per-app language** is an Android setting; GalleryCtrl follows the phone's language.
 **Wallpaper colours (Material You)**: Phosh offers one accent colour rather than a scheme taken from the
-wallpaper, so "Colour from wallpaper" works the tones out from that accent. **The blur under the tab
-bar**: GTK can't blur what lies under a widget, so the bar is see-through without the blur. **Themed
+wallpaper, so "Colour from wallpaper" works the tones out from that accent. **Themed
 (monochrome) launcher icons** don't exist in Phosh; the app icon is the Android launcher icon on its tile.

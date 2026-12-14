@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod actions;
 pub mod albums;
+pub mod blurbar;
+pub mod frametest;
 pub mod grid;
 pub mod home;
 pub mod lock;
