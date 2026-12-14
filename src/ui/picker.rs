@@ -28,7 +28,7 @@ pub fn page(win: &Window, filter: MimeFilter, multiple: bool, done: Rc<dyn Fn(Op
     };
     let col = vbox(0);
     let top = hbox(14);
-    top.set_margin_start(12);
+    top.set_margin_start(14);
     top.set_margin_end(12);
     top.set_margin_top(12);
     top.set_margin_bottom(12);
@@ -36,7 +36,7 @@ pub fn page(win: &Window, filter: MimeFilter, multiple: bool, done: Rc<dyn Fn(Op
     top.append(&square_button("window-close-symbolic", t("Cancel"), move || d(None)));
     let titles = vbox(0);
     titles.set_hexpand(true);
-    titles.append(&gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["title-3"]).build());
+    titles.append(&gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["back-title"]).build());
     let folder_label = gtk::Label::builder().label(t("All folders")).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["mono", "dim-label"]).build();
     titles.append(&folder_label);
     top.append(&titles);

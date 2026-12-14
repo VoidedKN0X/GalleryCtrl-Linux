@@ -30,10 +30,18 @@ const HELP: &str = "Usage: galleryctrl [FILE...] [--albums] [--pick [--multiple]
   --type TYPE      with --pick: only these types (image/*, video/*, image/jpeg, ...)
 ";
 
+/// A test run (GALLERYCTRL_TEST=1).
+pub fn test_mode() -> bool {
+    std::env::var("GALLERYCTRL_TEST").as_deref() == Ok("1")
+}
+
 fn main() -> glib::ExitCode {
     let _ = rt::rt();
     gio::resources_register_include!("galleryctrl.gresource").expect("bundled resources");
-    let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
+    // GALLERYCTRL_TEST=1: a test instance with its own app id (never talks to a running GalleryCtrl)
+    // and its own keyring items.
+    let app_id = if test_mode() { "com.vknxworks.GalleryCtrl.Test" } else { APP_ID };
+    let app = adw::Application::builder().application_id(app_id).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
         app::set(app);
         events::init();
@@ -42,8 +50,7 @@ fn main() -> glib::ExitCode {
             gtk::IconTheme::for_display(&display).add_resource_path("/com/vknxworks/GalleryCtrl/icons");
         }
         let s = data::settings::load();
-        theme::init("/com/vknxworks/GalleryCtrl", &s.theme);
-        theme::set_options(s.system_accent, s.reduce_transparency);
+        theme::init("/com/vknxworks/GalleryCtrl", &s.theme, s.wallpaper_colour, s.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         quit.connect_activate(|_, _| {
             if let Some(a) = app::get() {

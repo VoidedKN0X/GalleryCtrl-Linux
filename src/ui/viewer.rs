@@ -51,6 +51,8 @@ struct Viewer {
     slideshow: Cell<bool>,
     stop_hint: gtk::Label,
     catcher: gtk::Box,
+    /// The easter egg's "Enhance!" pill (EggOverlay).
+    egg: gtk::Label,
     /// Opened from a file: the folder is read again instead of the library.
     folder: Option<PathBuf>,
     page: adw::NavigationPage,
@@ -140,6 +142,8 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
     overlay.add_overlay(&stop_hint);
     let catcher = gtk::Box::builder().hexpand(true).vexpand(true).visible(false).build();
     overlay.add_overlay(&catcher);
+    let egg = gtk::Label::builder().label(t("Enhance! 🔍 …no, that's really all of it")).css_classes(["egg-pill"]).halign(gtk::Align::Center).valign(gtk::Align::Start).wrap(true).justify(gtk::Justification::Center).can_target(false).visible(false).build();
+    overlay.add_overlay(&egg);
 
     let page = adw::NavigationPage::builder().title(t("Photos")).tag("viewer").child(&overlay).build();
     let v = Rc::new(Viewer {
@@ -158,6 +162,7 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
         slideshow: Cell::new(false),
         stop_hint,
         catcher: catcher.clone(),
+        egg: egg.clone(),
         folder,
         page: page.clone(),
     });
@@ -286,6 +291,27 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
 }
 
 impl Viewer {
+    /// Easter egg: "Enhance!" pops up at the top in a soft accent pill and fades away (EggOverlay).
+    fn show_egg(&self) {
+        let egg = self.egg.clone();
+        egg.remove_css_class("pop");
+        egg.set_visible(true);
+        crate::app::haptic("button-pressed");
+        glib::idle_add_local_once({
+            let egg = egg.clone();
+            move || egg.add_css_class("pop")
+        });
+        let id = egg.widget_name().to_string().parse::<u32>().unwrap_or(0) + 1;
+        egg.set_widget_name(&id.to_string());
+        glib::timeout_add_local_once(std::time::Duration::from_millis(2800), move || {
+            // Only the latest pop hides it.
+            if egg.widget_name() == id.to_string() {
+                egg.set_visible(false);
+                egg.remove_css_class("pop");
+            }
+        });
+    }
+
     fn current(&self) -> Option<MediaItem> {
         self.items.borrow().get(self.index.get()).cloned()
     }
@@ -354,7 +380,7 @@ impl Viewer {
             let vw = Rc::downgrade(self);
             z.connect_egg(move || {
                 if let Some(v) = vw.upgrade() {
-                    v.win.toast(t("Enhance! 🔍 …no, that's really all of it"));
+                    v.show_egg();
                 }
             });
             let page = Rc::new(Page { widget: o, zoom: Some(z.clone()), hires: Cell::new(false), playing: Rc::new(Cell::new(false)), player: RefCell::new(None) });

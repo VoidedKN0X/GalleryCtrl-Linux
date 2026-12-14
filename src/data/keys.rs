@@ -17,7 +17,7 @@ static GETTING: Mutex<()> = Mutex::new(());
 
 /// Keyring items of test runs (GALLERYCTRL_TEST_KEYS) are kept apart from the real ones.
 pub fn kind(k: &str) -> String {
-    if std::env::var_os("GALLERYCTRL_TEST_KEYS").is_some() { format!("{k}-test") } else { k.to_string() }
+    if std::env::var_os("GALLERYCTRL_TEST_KEYS").is_some() || crate::test_mode() { format!("{k}-test") } else { k.to_string() }
 }
 
 fn attrs() -> HashMap<&'static str, String> {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The tabs on the floating glass tab bar (AppRoot.kt): Photos and Albums. The profile picture at
+//! The tabs on the floating tab bar (AppRoot.kt, CtrlBottomBar): Photos and Albums. The profile picture at
 //! the top right of every tab opens You (Settings and About).
 
 use std::rc::Rc;
@@ -19,7 +19,7 @@ pub fn profile_button(win: &Window) -> gtk::Widget {
     let o = gtk::Overlay::new();
     o.set_child(Some(&b));
     if crate::data::lock::enabled() {
-        let badge = gtk::Box::builder().css_classes(["profile-badge"]).halign(gtk::Align::End).valign(gtk::Align::Start).can_target(false).build();
+        let badge = gtk::Box::builder().css_classes(["profile-badge"]).halign(gtk::Align::End).valign(gtk::Align::End).can_target(false).build();
         o.add_overlay(&badge);
     }
     o.set_valign(gtk::Align::Center);
@@ -28,25 +28,72 @@ pub fn profile_button(win: &Window) -> gtk::Widget {
 
 /// The top of a tab: the wordmark and the profile picture.
 pub fn tab_bar(win: &Window) -> adw::HeaderBar {
-    let h = adw::HeaderBar::builder().show_title(false).show_end_title_buttons(false).show_start_title_buttons(false).build();
+    let h = adw::HeaderBar::builder().show_title(false).show_end_title_buttons(false).show_start_title_buttons(false).css_classes(["ctrl-tabhead"]).build();
     h.pack_start(&gtk::Label::builder().label("GalleryCtrl").css_classes(["wordmark"]).build());
     h.pack_end(&profile_button(win));
     h
 }
 
-/// The big title of a tab with its buttons (TabTitle).
+/// The title of a tab with its buttons (TabTitle: 24, semibold, right under "GalleryCtrl").
 pub fn tab_title(title: &str, buttons: &[gtk::Widget]) -> gtk::Box {
     let b = hbox(8);
-    b.set_margin_start(16);
-    b.set_margin_end(12);
-    b.set_margin_top(4);
-    b.set_margin_bottom(8);
+    b.set_margin_start(20);
+    b.set_margin_end(20);
+    b.set_margin_top(2);
+    b.set_margin_bottom(12);
     let l = gtk::Label::builder().label(title).xalign(0.0).hexpand(true).css_classes(["tab-title"]).build();
     b.append(&l);
     for w in buttons {
         b.append(w);
     }
     b
+}
+
+/// The floating tab bar (CtrlBottomBar): a pill only as wide as its tabs, centred, in the see-through
+/// bar tone with a thin edge and a soft shadow. The selected tab is a soft pill of a deeper accent tone
+/// with its icon and name; the others show just their icon.
+fn floating_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static str)]) -> gtk::Box {
+    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+    bar.add_css_class("ctrl-tabbar");
+    bar.set_halign(gtk::Align::Center);
+    bar.set_valign(gtk::Align::End);
+    let mut parts: Vec<(&'static str, gtk::Button, gtk::Label)> = vec![];
+    for (name, title, icon_name) in tabs {
+        let img = gtk::Image::from_icon_name(icon_name);
+        img.set_pixel_size(20);
+        let label = gtk::Label::builder().label(*title).css_classes(["ctrl-tab-label"]).build();
+        let inner = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        inner.set_halign(gtk::Align::Center);
+        inner.append(&img);
+        inner.append(&label);
+        let b = gtk::Button::builder().child(&inner).css_classes(["ctrl-tab"]).tooltip_text(*title).build();
+        b.update_property(&[gtk::accessible::Property::Label(title)]);
+        let (st, n) = (stack.clone(), *name);
+        b.connect_clicked(move |_| {
+            if st.visible_child_name().as_deref() != Some(n) {
+                crate::app::haptic("button-pressed");
+            }
+            st.set_visible_child_name(n);
+        });
+        bar.append(&b);
+        parts.push((name, b, label));
+    }
+    let update = move |st: &adw::ViewStack| {
+        let cur = st.visible_child_name();
+        for (name, b, label) in &parts {
+            let sel = cur.as_deref() == Some(*name);
+            if sel {
+                b.add_css_class("selected");
+            } else {
+                b.remove_css_class("selected");
+            }
+            label.set_visible(sel);
+            b.set_has_tooltip(!sel);
+        }
+    };
+    update(stack);
+    stack.connect_visible_child_name_notify(update);
+    bar
 }
 
 pub fn page(win: &Window) -> adw::NavigationPage {
@@ -65,12 +112,7 @@ pub fn page(win: &Window) -> adw::NavigationPage {
         stack.add_titled_with_icon(&tv, Some(name), title, icon_name);
         headers.push(header);
     }
-    let switcher = adw::ViewSwitcher::builder().stack(&stack).policy(adw::ViewSwitcherPolicy::Narrow).build();
-    let bar = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    bar.add_css_class("ctrl-tabbar");
-    bar.set_halign(gtk::Align::Center);
-    bar.set_valign(gtk::Align::End);
-    bar.append(&switcher);
+    let bar = floating_bar(&stack, &tabs);
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
     overlay.add_overlay(&bar);

@@ -77,10 +77,15 @@ Part of the Ctrl series by VKNXWorks.
   1, 5 or 15 minutes or 1 hour away, or only when the app restarts. "Forgot PIN?" deletes the vault (and
   its key), resets GalleryCtrl's settings and turns the lock off; your photo library isn't touched
 - **English, Dutch, French and German**, following the phone's language
-- **Ctrl look**, shared by every Ctrl app: dark (true black) and light, following Phosh's dark-style
-  setting or chosen (System, Light, Dark, Black), GalleryCtrl's orange accent or the phone's own accent
-  colour ("Colour from wallpaper"), Reduce transparency, the floating tab bar, and the tabs moving to the
-  header on wide screens
+- **Ctrl Tonal look**, shared by every Ctrl app (Android 0.13): every screen is built from deep tones of
+  one colour family (soft light ones in light mode), with cards and settings groups as solid rounded
+  blocks one tone above the background. With "Colour from wallpaper" (on by default) the tones come from
+  the phone's accent colour, otherwise from GalleryCtrl's own orange. Dark or light follows Phosh's
+  dark-style setting or is chosen (System, Light, Dark, Black, which keeps a true-black background). The
+  floating pill tab bar is see-through (solid with Reduce transparency), the selected tab a soft accent
+  pill with its name; row icons sit in small tiles, switches are one solid accent with a white knob and
+  tick when flipped, pushed screens have a square back button, and the tabs move to the header on wide
+  screens. Text uses the phone's own fonts (its monospace font for labels and numbers)
 - A hidden easter egg
 
 ## Install
@@ -122,7 +127,8 @@ sh scripts/gresource.sh                          # the resource list after addin
 
 For checking on a device: `GALLERYCTRL_DATA=<dir>` keeps the vault, favourites, settings and lock state
 in a test folder, `GALLERYCTRL_LIBRARY=<dir>[:<dir>…]` reads the library from those folders instead of
-Pictures and Videos, `GALLERYCTRL_TEST_KEYS=1` keeps keyring items apart from the real ones,
+Pictures and Videos, `GALLERYCTRL_TEST_KEYS=1` keeps keyring items apart from the real ones, `GALLERYCTRL_TEST=1` does that
+too and runs as its own app (`com.vknxworks.GalleryCtrl.Test`) next to a GalleryCtrl that's already open,
 `GALLERYCTRL_TAB=albums` and `GALLERYCTRL_PAGE=you|settings|vault|duplicates|storage|onthisday|search|
 favourites|videos|lockon|lockoff|view:<n>|view:<n>:info` open a screen directly. Point `XDG_CACHE_HOME`
 somewhere else to keep test thumbnails out of the real thumbnail store.
@@ -148,5 +154,7 @@ confirmations** (MediaStore requests) map to GalleryCtrl's own confirmation dial
 which Android keeps in its media library, are kept in `~/.local/share/galleryctrl/favourites.json`. **The
 one-time conversion of vaults from GalleryCtrl 0.6.0 and older** doesn't apply: there were never old-format
 vaults on Linux. **Per-app language** is an Android setting; GalleryCtrl follows the phone's language.
-**The bundled JetBrains Mono font** isn't bundled (to keep the app small): it's used when installed,
-otherwise the phone's monospace font.
+**Wallpaper colours (Material You)**: Phosh offers one accent colour rather than a scheme taken from the
+wallpaper, so "Colour from wallpaper" works the tones out from that accent. **The blur under the tab
+bar**: GTK can't blur what lies under a widget, so the bar is see-through without the blur. **Themed
+(monochrome) launcher icons** don't exist in Phosh; the app icon is the Android launcher icon on its tile.

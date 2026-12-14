@@ -38,8 +38,10 @@ pub struct Settings {
     pub use_xdg_folders: bool,
     /// System, Light, Dark or Black.
     pub theme: String,
-    /// "Colour from wallpaper": the phone's accent instead of GalleryCtrl's orange.
-    pub system_accent: bool,
+    /// "Colour from wallpaper" (on by default since Ctrl Island): the tones come from the phone's
+    /// accent colour instead of GalleryCtrl's orange. A new key, so the old switch (off by default
+    /// before, and always written) doesn't carry over.
+    pub wallpaper_colour: bool,
     pub reduce_transparency: bool,
 }
 
@@ -58,7 +60,7 @@ impl Default for Settings {
             extra_folders: vec![],
             use_xdg_folders: true,
             theme: "system".into(),
-            system_accent: false,
+            wallpaper_colour: true,
             reduce_transparency: false,
         }
     }

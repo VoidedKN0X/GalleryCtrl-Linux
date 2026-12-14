@@ -166,7 +166,7 @@ pub fn album_page(win: &Window, kind: Kind) -> adw::NavigationPage {
     stack.add_named(&grid.root, Some("grid"));
     stack.add_named(&message_view("folder-pictures-symbolic", t("Nothing here"), None, None), Some("empty"));
     let tv = adw::ToolbarView::new();
-    let hb = adw::HeaderBar::new();
+    let hb = BackBar::new(&title, None);
     let list: Rc<RefCell<Vec<MediaItem>>> = Rc::new(RefCell::new(vec![]));
     let w = win.clone();
     let l2 = list.clone();
@@ -177,7 +177,7 @@ pub fn album_page(win: &Window, kind: Kind) -> adw::NavigationPage {
         }
     });
     hb.pack_end(&slide);
-    tv.add_top_bar(&hb);
+    tv.add_top_bar(&hb.hb);
     tv.set_content(Some(&stack));
     let refresh = {
         let (grid, stack, kind, list, slide) = (grid.clone(), stack.clone(), kind.clone(), list.clone(), slide.clone());
@@ -387,10 +387,13 @@ fn stat_tile(label_text: &str, value: &str, sub: Option<&str>) -> gtk::Box {
     let b = vbox(4);
     b.add_css_class("stat-tile");
     b.set_hexpand(true);
-    b.append(&gtk::Label::builder().label(label_text).xalign(0.0).css_classes(["ctrl-label"]).build());
-    b.append(&gtk::Label::builder().label(value).xalign(0.0).css_classes(["stat-value"]).build());
+    // StatTile: the label up to two lines, value and sub line one each, cut short rather than widening
+    // the tile past half the screen.
+    let end = gtk::pango::EllipsizeMode::End;
+    b.append(&gtk::Label::builder().label(label_text.to_uppercase()).xalign(0.0).wrap(true).lines(2).ellipsize(end).css_classes(["ctrl-label"]).build());
+    b.append(&gtk::Label::builder().label(value).xalign(0.0).ellipsize(end).css_classes(["stat-value"]).build());
     if let Some(s) = sub {
-        b.append(&gtk::Label::builder().label(s).xalign(0.0).wrap(true).css_classes(["mono", "dim-label"]).build());
+        b.append(&gtk::Label::builder().label(s).xalign(0.0).ellipsize(end).css_classes(["mono", "dim-label"]).build());
     }
     b
 }
