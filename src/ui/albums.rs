@@ -44,7 +44,7 @@ pub fn view(win: &Window) -> gtk::Widget {
     let col = vbox(0);
     col.set_margin_start(14);
     col.set_margin_end(14);
-    col.set_margin_bottom(120);
+    col.set_margin_bottom(108);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&adw::Clamp::builder().maximum_size(900).child(&col).build()).build();
     root.append(&sc);
     let build = {

@@ -56,7 +56,7 @@ pub fn view(win: &Window) -> gtk::Widget {
                 Some((_, m)) if s.on_this_day && !m.is_empty() => vec![memories_row(&w, m)],
                 _ => vec![],
             };
-            grid.show(items.to_vec(), true, headers, 120);
+            grid.show(items.to_vec(), true, headers, 108);
         })
     };
     // On this day is worked out off the main thread, again when the library or the date changes.
