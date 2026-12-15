@@ -12,6 +12,14 @@ good.
 
 Part of the Ctrl series by VKNXWorks.
 
+## Screenshots
+
+<p>
+  <img src="data/screenshots/1-photos.png" width="200" alt="Photos by day">
+  <img src="data/screenshots/2-albums.png" width="200" alt="Albums, favourites, the vault and folders">
+  <img src="data/screenshots/3-storage.png" width="200" alt="What takes up space">
+</p>
+
 ## Features
 
 - **Works fully offline.** GalleryCtrl has no network code at all and never goes online
