@@ -70,6 +70,10 @@ impl Pager {
     pub fn new() -> Self {
         let p: Self = glib::Object::new();
         p.gesture();
+        // on_turn usually holds the viewer around the pager: it goes with the screen (release.rs).
+        p.connect_destroy(|p| {
+            p.imp().on_turn.take();
+        });
         p
     }
 

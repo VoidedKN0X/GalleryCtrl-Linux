@@ -158,5 +158,22 @@ pub fn page(win: &Window) -> adw::NavigationPage {
             gtk::glib::ControlFlow::Break
         });
     }
+    // GALLERYCTRL_TEST_SOAK=<secs> (test builds): every few seconds the next tab or screen, round and round,
+    // for long runs (soak.rs). "tab:<name>" picks a tab, the rest are GALLERYCTRL_PAGE screens.
+    #[cfg(feature = "testhooks")]
+    {
+        let steps = ["tab:photos", "tab:albums", "you", "settings:end", "view:0", "view:3:info", "duplicates", "storage", "onthisday", "search", "favourites", "videos", "vault"]
+            .into_iter()
+            .map(|t| {
+                let w = win.clone();
+                let f: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(move || match t.strip_prefix("tab:") {
+                    Some(tab) => w.select_tab(tab),
+                    None => crate::ui::you::open_named(&w, t),
+                });
+                (t, f)
+            })
+            .collect();
+        crate::ui::soak::start(win.widget(), "GALLERYCTRL_TEST_SOAK", "GALLERYCTRL_TEST_FONT", steps);
+    }
     adw::NavigationPage::builder().title("GalleryCtrl").tag("home").child(&overlay).build()
 }

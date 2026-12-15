@@ -98,6 +98,8 @@ fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id(app_id).flags(gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
         app::set(app);
+        #[cfg(feature = "testhooks")]
+        ui::soak::font("GALLERYCTRL_TEST_FONT");
         events::init();
         let _ = media::video::init();
         if let Some(display) = gtk::gdk::Display::default() {

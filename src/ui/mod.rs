@@ -20,3 +20,6 @@ pub mod widgets;
 pub mod window;
 pub mod you;
 pub mod zoom;
+pub mod release;
+#[cfg(feature = "testhooks")]
+pub mod soak;

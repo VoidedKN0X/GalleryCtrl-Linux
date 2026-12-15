@@ -56,6 +56,8 @@ impl Window {
         let toasts = adw::ToastOverlay::new();
         toasts.set_child(Some(&nav));
         let win = adw::ApplicationWindow::builder().application(app).title("GalleryCtrl").default_width(400).default_height(800).width_request(360).height_request(294).content(&toasts).build();
+        // Closed screens and dialogs are freed (release.rs).
+        crate::ui::release::watch(&win, &nav);
         win.connect_close_request(|_| {
             lock::left_app();
             crate::ui::vault_ui::close();
@@ -119,7 +121,7 @@ impl Window {
         }
         crate::media::library::start();
         if picker {
-            self.0.nav.replace(&[adw::NavigationPage::builder().title("GalleryCtrl").tag("blank").child(&gtk::Box::new(gtk::Orientation::Vertical, 0)).build()]);
+            self.0.nav.replace(&[adw::NavigationPage::builder().title("GalleryCtrl").child(&gtk::Box::new(gtk::Orientation::Vertical, 0)).build()]);
             self.run_pending();
         } else {
             self.show_main();

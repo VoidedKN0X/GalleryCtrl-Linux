@@ -3,12 +3,12 @@
 /* Shapes: cards and grouped lists 28 (Island), hero 30, controls 14, fields 16, dialogs 30, menus 16. */
 .card, list.boxed-list, .boxed-list { border-radius: 28px; background: var(--card-bg-color); border: none; box-shadow: none; }
 list.boxed-list > row { border-color: var(--ctrl-divider); }
-button:not(.circular):not(.flat):not(.pill):not(.chip):not(.key):not(.pkey):not(.ctrl-tab) { border-radius: 14px; }
+button:not(.circular):not(.flat):not(.pill):not(.chip):not(.key):not(.pkey):not(.ctrl-tab):not(.accent-button):not(.collection-row):not(.largest-row):not(.outline-button):not(.pill-button):not(.pin-key):not(.profile-button) { border-radius: 14px; }
 entry, .entry { border-radius: 16px; }
 .dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
 /* Settings groups (Group): the label 16 in from the card's edge, the footer too. */
 preferencesgroup.ctrl-group > box > box.header { margin-left: 16px; margin-right: 16px; }
-preferencesgroup.ctrl-group > box > box.header label { font-family: monospace; font-weight: 400; font-size: 11px; letter-spacing: 1.8px; color: var(--ctrl-muted); }
+preferencesgroup.ctrl-group > box > box.header label { font-family: monospace; font-weight: 400; font-size: 8.25pt; letter-spacing: 1.8px; color: var(--ctrl-muted); }
 preferencesgroup > box > label.caption, preferencesgroup > box > box > label.caption { margin-left: 16px; }
 /* Row icons in small rounded tiles (GroupRow: 36, corners 12, icon 18, in the text colour). */
 image.row-tile { min-width: 36px; min-height: 36px; border-radius: 12px; background: var(--ctrl-raised); -gtk-icon-size: 18px; color: var(--window-fg-color); margin-right: 2px; }
@@ -43,24 +43,24 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 .ctrl-tabbar.solid { background: var(--ctrl-highest); }
 .ctrl-tab { min-width: 20px; min-height: 48px; padding: 0 14px; margin: 6px 0; border-radius: 999px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
 .ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 18px; }
-.ctrl-tab-label { font-weight: 600; font-size: 14px; }
+.ctrl-tab-label { font-weight: 600; font-size: 10.5pt; }
 
 /* Shared Ctrl pieces */
 
 /* The top of a tab: "GalleryCtrl" (CtrlWordmark: titleSmall, muted) and the profile picture, 20 in. */
 /* With the header bar's own 6 a side: the wordmark (8 margin) 20 in, the profile picture 20 from the right. */
 headerbar.ctrl-tabhead { padding: 16px 14px 0 6px; min-height: 44px; background: var(--window-bg-color); box-shadow: none; }
-.wordmark { font-weight: 600; font-size: 14px; letter-spacing: 0; color: var(--ctrl-muted); margin-left: 8px; }
+.wordmark { font-weight: 600; font-size: 10.5pt; letter-spacing: 0; color: var(--ctrl-muted); margin-left: 8px; }
 /* TabTitle: headlineSmall, semibold. */
-.tab-title { font-size: 24px; font-weight: 600; letter-spacing: -0.5px; }
+.tab-title { font-size: 18pt; font-weight: 600; letter-spacing: -0.5px; }
 /* Section labels (CtrlType.Label): the system monospace font, 11, upper case. */
-.ctrl-label { font-family: monospace; font-weight: 400; font-size: 11px; letter-spacing: 1.8px; color: var(--ctrl-muted); }
-.mono { font-family: monospace; font-size: 12px; }
-.mono-strong { font-family: monospace; font-size: 12px; font-weight: 600; }
+.ctrl-label { font-family: monospace; font-weight: 400; font-size: 8.25pt; letter-spacing: 1.8px; color: var(--ctrl-muted); }
+.mono { font-family: monospace; font-size: 9pt; }
+.mono-strong { font-family: monospace; font-size: 9pt; font-weight: 600; }
 /* CtrlAvatar: 44, surface, a thin edge in the highest tone; the accent badge while the app lock is on. */
 .profile-button { min-width: 44px; min-height: 44px; padding: 0; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); color: var(--window-fg-color); }
 .profile-badge { min-width: 10px; min-height: 10px; border-radius: 4px; background: var(--accent-bg-color); margin: 0; border: 2px solid var(--window-bg-color); }
-.accent-button { background: var(--ctrl-strong); color: var(--ctrl-on-strong); min-height: 56px; font-weight: 600; font-size: 16px; border-radius: 999px; }
+.accent-button { background: var(--ctrl-strong); color: var(--ctrl-on-strong); min-height: 56px; font-weight: 600; font-size: 12pt; border-radius: 999px; }
 .accent-button:disabled { background: var(--ctrl-raised); color: var(--ctrl-inactive); }
 .outline-button { background: var(--card-bg-color); border: 1px solid var(--ctrl-border); min-height: 48px; font-weight: 600; border-radius: 16px; }
 .pill-button { background: var(--ctrl-strong); color: var(--ctrl-on-strong); min-height: 48px; font-weight: 600; border-radius: 999px; padding: 0 22px; }
@@ -77,15 +77,15 @@ headerbar.ctrl-tabhead { padding: 16px 14px 0 6px; min-height: 44px; background:
 /* The app lock */
 .lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
 .brand { font-weight: 700; font-size: 0.75em; letter-spacing: 2px; color: var(--ctrl-muted); }
-.pin-dots { font-size: 28px; letter-spacing: 8px; color: var(--window-fg-color); }
-.pin-key { min-width: 72px; min-height: 56px; font-size: 22px; border-radius: 999px; }
+.pin-dots { font-size: 21pt; letter-spacing: 8px; color: var(--window-fg-color); }
+.pin-key { min-width: 72px; min-height: 56px; font-size: 16.5pt; border-radius: 999px; }
 
 /* Sub screen top bars (ScreenTopBar): a 44 square back button with a thin edge, 14 apart from the
    title on the left (titleLarge: 18, semibold). */
 headerbar.ctrl-backbar { padding: 12px 14px 8px 14px; min-height: 48px; background: var(--window-bg-color); box-shadow: none; }
 headerbar.ctrl-backbar .start > .square-button { margin-right: 14px; }
 headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
-.back-title { font-size: 18px; font-weight: 600; }
+.back-title { font-size: 13.5pt; font-weight: 600; }
 
 /* The photo grid */
 .media-grid, .media-grid > row { background: transparent; padding: 0; }
@@ -93,17 +93,17 @@ headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
 .tile { background: var(--ctrl-raised); }
 .tile.selected { margin: 7px; border-radius: 12px; }
 .tile.selected picture { border-radius: 12px; }
-.tile-badge { color: #FFFFFF; font-size: 11px; -gtk-icon-shadow: 0 1px 2px rgba(0,0,0,0.6); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+.tile-badge { color: #FFFFFF; font-size: 8.25pt; -gtk-icon-shadow: 0 1px 2px rgba(0,0,0,0.6); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
 .tile-check { color: var(--accent-bg-color); background: #FFFFFF; border-radius: 999px; padding: 2px; }
-.day-heading { font-weight: 600; font-size: 15px; margin: 18px 20px 8px 20px; }
+.day-heading { font-weight: 600; font-size: 11.25pt; margin: 18px 20px 8px 20px; }
 /* SelectionBar: the surface tone, 22 corners, no edge. */
 .selection-bar { background: var(--card-bg-color); border: none; border-radius: 22px; padding: 6px 8px; }
-.selection-count { font-family: monospace; font-weight: 600; font-size: 12px; }
+.selection-count { font-family: monospace; font-weight: 600; font-size: 9pt; }
 .fast-handle { background: alpha(var(--ctrl-muted), 0.7); border-radius: 4px; }
 .fast-handle.dragging { background: var(--accent-bg-color); }
 .fast-bubble { background: var(--accent-bg-color); color: var(--accent-fg-color); border-radius: 14px; padding: 10px 14px; font-weight: 600; }
 .memory-card { border-radius: 18px; background: var(--ctrl-raised); }
-.memory-label { color: #FFFFFF; font-weight: 700; font-size: 12px; letter-spacing: 1px; text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
+.memory-label { color: #FFFFFF; font-weight: 700; font-size: 9pt; letter-spacing: 1px; text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
 .accent-text, .accent-text label { color: var(--accent-color); }
 .accent-icon { color: var(--accent-color); }
 /* Albums */
@@ -111,11 +111,11 @@ headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
 .album-cover, .album-cover .tile { border-radius: 18px; }
 .album-cover picture { border-radius: 18px; }
 .pin-badge { color: #FFFFFF; background: rgba(0,0,0,0.45); border-radius: 999px; padding: 5px; }
-.best-badge { color: #FFFFFF; background: alpha(var(--accent-bg-color), 0.85); padding: 2px 6px; font-weight: 700; font-size: 11px; }
+.best-badge { color: #FFFFFF; background: alpha(var(--accent-bg-color), 0.85); padding: 2px 6px; font-weight: 700; font-size: 8.25pt; }
 .dup-tile picture { border-radius: 10px; }
 /* StatTile: a card (28), a section label, the value (titleLarge) and a mono line. */
 .stat-tile { background: var(--card-bg-color); border-radius: 28px; padding: 14px 16px; }
-.stat-value { font-size: 18px; font-weight: 600; }
+.stat-value { font-size: 13.5pt; font-weight: 600; }
 levelbar.share-bar block.filled { background: var(--accent-bg-color); border-radius: 3px; }
 levelbar.share-bar block.empty { background: var(--ctrl-track); border-radius: 3px; }
 levelbar.share-bar trough { min-height: 6px; }
@@ -141,7 +141,7 @@ levelbar.share-bar trough { min-height: 6px; }
   82% { transform: scale(1); opacity: 1; }
   100% { transform: scale(1); opacity: 0; }
 }
-.egg-pill { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); border-radius: 999px; padding: 12px 20px; font-size: 16px; font-weight: 600; margin: 18px 24px 0 24px; }
+.egg-pill { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); border-radius: 999px; padding: 12px 20px; font-size: 12pt; font-weight: 600; margin: 18px 24px 0 24px; }
 .egg-pill.pop { animation: egg-pop 2700ms ease-out 1 forwards; }
 
 /* What the floating bar blurs lies on the page background (blurbar.rs), like Haze's backgroundColor. */

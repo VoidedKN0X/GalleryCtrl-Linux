@@ -345,7 +345,9 @@ pub fn duplicates_page(win: &Window) -> adw::NavigationPage {
                     head.set_margin_start(16);
                     head.set_margin_end(16);
                     head.set_margin_top(14);
-                    let l = gtk::Label::builder().label(plural(g.len() as i64, "{n} similar photo", "{n} similar photos", &[])).xalign(0.0).hexpand(true).css_classes(["heading"]).build();
+                    // Wraps next to the button ("3 photos similaires" + "Garder la meilleure" at a
+                    // larger text size was wider than the phone).
+                    let l = gtk::Label::builder().label(plural(g.len() as i64, "{n} similar photo", "{n} similar photos", &[])).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build();
                     head.append(&l);
                     let (w2, rest) = (w.clone(), g[1..].to_vec());
                     head.append(&pill_button(t("Keep best"), move || crate::ui::actions::delete(&w2, rest.clone(), Rc::new(|| {}))));

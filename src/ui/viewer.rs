@@ -145,7 +145,7 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
     let egg = gtk::Label::builder().label(t("Enhance! 🔍 …no, that's really all of it")).css_classes(["egg-pill"]).halign(gtk::Align::Center).valign(gtk::Align::Start).wrap(true).justify(gtk::Justification::Center).can_target(false).visible(false).build();
     overlay.add_overlay(&egg);
 
-    let page = adw::NavigationPage::builder().title(t("Photos")).tag("viewer").child(&overlay).build();
+    let page = adw::NavigationPage::builder().title(t("Photos")).child(&overlay).build();
     let v = Rc::new(Viewer {
         win: win.clone(),
         items: RefCell::new(items),
@@ -284,8 +284,15 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
         glib::Propagation::Stop
     });
     overlay.add_controller(keys);
-    // Keep the viewer alive as long as its page.
+    // Keep the viewer alive as long as its page; the viewer holds the page too, so that cycle is
+    // broken once the page is closed (release.rs), or every photo opened stayed in memory.
     unsafe { page.set_data("viewer", v.clone()) };
+    let pw = page.downgrade();
+    crate::ui::release::on_close(&page, move || {
+        if let Some(p) = pw.upgrade() {
+            let _ = unsafe { p.steal_data::<Rc<Viewer>>("viewer") };
+        }
+    });
     win.push(&page);
     v.show();
     if slideshow {

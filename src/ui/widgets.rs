@@ -44,6 +44,8 @@ pub fn column() -> gtk::Box {
 pub fn clear(b: &gtk::Box) {
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        // Rebuilt content goes for good once it isn't put back (its closures hold it, release.rs).
+        crate::ui::release::removed(&c);
     }
 }
 

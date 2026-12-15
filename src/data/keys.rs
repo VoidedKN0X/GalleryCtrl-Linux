@@ -24,6 +24,10 @@ fn attrs() -> HashMap<&'static str, String> {
     HashMap::from([("application", crate::APP_ID.to_string()), ("kind", kind("vault-key"))])
 }
 
+/// Keyring calls give up after this: a keyring that never answers (or an unlock prompt nobody
+/// sees) must not leave the app waiting for ever.
+const KEYRING_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+
 enum Found {
     Key([u8; 32]),
     None,
@@ -37,6 +41,10 @@ pub fn block<T: Send + 'static>(fut: impl std::future::Future<Output = T> + Send
 }
 
 async fn fetch() -> Found {
+    tokio::time::timeout(KEYRING_WAIT, fetch_now()).await.unwrap_or(Found::Error)
+}
+
+async fn fetch_now() -> Found {
     let Ok(kr) = oo7::Keyring::new().await else { return Found::Error };
     if kr.unlock().await.is_err() {
         return Found::Error;
@@ -50,6 +58,10 @@ async fn fetch() -> Found {
 }
 
 async fn store(key: [u8; 32]) -> bool {
+    tokio::time::timeout(KEYRING_WAIT, store_now(key)).await.unwrap_or(false)
+}
+
+async fn store_now(key: [u8; 32]) -> bool {
     let Ok(kr) = oo7::Keyring::new().await else { return false };
     kr.unlock().await.ok();
     kr.create_item("GalleryCtrl vault key", &attrs(), key.to_vec(), true).await.is_ok()
@@ -90,8 +102,11 @@ pub fn delete() {
     let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());
     *KEY.lock().unwrap() = None;
     block(async {
-        if let Ok(kr) = oo7::Keyring::new().await {
-            let _ = kr.delete(&attrs()).await;
-        }
+        let delete = async {
+            if let Ok(kr) = oo7::Keyring::new().await {
+                let _ = kr.delete(&attrs()).await;
+            }
+        };
+        let _ = tokio::time::timeout(KEYRING_WAIT, delete).await;
     });
 }
