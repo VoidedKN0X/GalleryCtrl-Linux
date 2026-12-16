@@ -68,6 +68,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.6" date="2026-12-16">
+      <description>
+        <p>Privacy and polish: data the app keeps (history, recents, saved forecasts and similar) is now encrypted at rest with a key in your keyring; GalleryCtrl no longer leaves thumbnails of vaulted or deleted photos behind; lower idle CPU in SkyCtrl; layout fixes found in the final review.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.6</url>
+    </release>
     <release version="1.0.5" date="2026-12-15">
       <description>
         <p>The floating tab bar sits lower: 12 px above the bottom edge instead of higher up, with lists, mini player, buttons and toasts moved along.</p>
