@@ -53,7 +53,9 @@ pub fn delete(win: &Window, items: Vec<MediaItem>, done: Rc<dyn Fn()>) {
         let items = items.clone();
         let (w, done) = (w.clone(), done.clone());
         rt::spawn_local(async move {
+            let all = items.clone();
             let gone = rt::thread(move || items.iter().filter(|i| edits::delete(&i.path).is_ok()).count()).await;
+            forget_recent(&all.into_iter().filter(|i| !i.path.exists()).collect::<Vec<_>>());
             library::reload();
             if (gone as i64) < n {
                 w.toast(&f("{done} of {of} done; the others couldn't be changed there", &[("done", &gone), ("of", &n)]));
@@ -61,6 +63,15 @@ pub fn delete(win: &Window, items: Vec<MediaItem>, done: Rc<dyn Fn()>) {
             done();
         });
     });
+}
+
+/// Takes files that are gone (deleted, or moved into the vault) off the desktop's list of recently
+/// used files, where another app or a file chooser may have put them: their names don't stay there.
+fn forget_recent(items: &[MediaItem]) {
+    let recent = gtk::RecentManager::default();
+    for i in items {
+        let _ = recent.remove_item(&crate::media::video::uri(&i.path));
+    }
 }
 
 /// Encrypts into the vault (on a thread of its own, so it always finishes), then asks to delete
@@ -90,6 +101,7 @@ pub fn move_to_vault(win: &Window, items: Vec<MediaItem>) {
                 let gone = stored.clone();
                 rt::thread(move || stored.iter().for_each(|i| edits::wipe_or_delete(&i.path))).await;
                 crate::media::thumbs::forget(&gone);
+                forget_recent(&gone);
                 library::reload();
                 let _ = w3;
             });
