@@ -73,10 +73,13 @@ Part of the Ctrl series by VKNXWorks.
   encrypted in 64 KB pieces, each checked on its own (the same file format as the Android app). Videos of
   any size play and seek straight from the encrypted file (nothing decrypted is written anywhere), photos
   are decrypted in memory only, restoring copies piece by piece, and each item has a small encrypted
-  thumbnail. The originals are removed from your library after you confirm. The vault can ask for your
-  app PIN every time you open it
-- **Delete means deleted:** there's no trash bin, so deleted photos don't linger in a hidden folder.
-  GalleryCtrl asks you to confirm each delete
+  thumbnail. The originals are removed from your library after you confirm, and with them their
+  thumbnails in the shared thumbnail store (every size, also the file manager's), so nothing of a
+  vault item stays readable outside the vault. The vault can ask for your app PIN every time you
+  open it
+- **Delete means deleted:** there's no trash bin, so deleted photos don't linger in a hidden folder,
+  and their thumbnails go too (also thumbnails left behind when another app deleted a photo: they
+  are cleared when GalleryCtrl starts). GalleryCtrl asks you to confirm each delete
 - **Thumbnails** come from (and go to) the shared freedesktop thumbnail store in `~/.cache/thumbnails`,
   the same one the file manager uses; photos are decoded by the phone's own sandboxed image loaders
   (glycin), videos by GStreamer

@@ -82,6 +82,7 @@ pub fn move_to(from: &Path, dir: &Path) -> std::io::Result<PathBuf> {
         }
     }
     crate::data::favourites::moved(from, &to);
+    crate::media::thumbs::forget_file(from);
     Ok(to)
 }
 
@@ -117,12 +118,14 @@ pub fn rename(from: &Path, new_name: &str) -> std::io::Result<PathBuf> {
     }
     std::fs::rename(from, &to)?;
     crate::data::favourites::moved(from, &to);
+    crate::media::thumbs::forget_file(from);
     Ok(to)
 }
 
 /// Deletes for good.
 pub fn delete(p: &Path) -> std::io::Result<()> {
     std::fs::remove_file(p)?;
+    crate::media::thumbs::forget_file(p);
     crate::data::favourites::set(&[p.to_path_buf()], false);
     Ok(())
 }
@@ -154,5 +157,10 @@ mod tests {
 pub fn wipe_or_delete(p: &Path) {
     if delete(p).is_err() {
         let _ = std::fs::remove_file(p);
+    }
+    // Also when the file was gone already: nothing of it stays readable.
+    if !p.exists() {
+        crate::media::thumbs::forget_file(p);
+        crate::data::favourites::set(&[p.to_path_buf()], false);
     }
 }

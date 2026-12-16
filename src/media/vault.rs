@@ -77,7 +77,10 @@ pub fn load() {
         }
     }
     let list = if index.exists() {
-        let Some(key) = keys::get(false) else { return };
+        let Some(key) = keys::get(false) else {
+            sweep_thumbnails();
+            return;
+        };
         match std::fs::read(&index).ok().and_then(|b| vaultformat::open_sealed(&key, &b)).and_then(|b| serde_json::from_slice::<Vec<VaultEntry>>(&b).ok()) {
             Some(l) => l,
             None => {
@@ -91,6 +94,21 @@ pub fn load() {
     };
     *ENTRIES.lock().unwrap() = Some(list);
     crate::events::send(crate::events::Event::Vault);
+    sweep_thumbnails();
+}
+
+/// Once per run, when the vault's list was looked for: removes thumbnails in the shared store
+/// (~/.cache/thumbnails) of files that are gone. Earlier versions left readable thumbnails there
+/// of photos moved into the vault; this clears them, and whatever another program's delete left.
+/// On a thread of its own, so nothing waits for it.
+fn sweep_thumbnails() {
+    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if cfg!(test) || DONE.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let names = entries().into_iter().map(|e| e.name).collect();
+    let roots = crate::media::library::roots();
+    std::thread::spawn(move || crate::media::thumbs::sweep(&roots, &names));
 }
 
 fn save(key: &[u8; 32], list: Vec<VaultEntry>) -> std::io::Result<()> {
@@ -137,7 +155,7 @@ pub fn add(items: &[MediaItem]) -> Vec<MediaItem> {
             let _ = std::fs::remove_file(chunked(&id));
             continue;
         }
-        if let Some(t) = crate::media::thumbs::load_blocking(&i.path, i.mime, i.mtime, THUMB_PX) {
+        if let Some(t) = crate::media::thumbs::load_private(&i.path, i.mime, i.mtime, THUMB_PX) {
             write_thumb(&key, &id, &t);
         }
         list.push(VaultEntry { id, name: i.name.clone(), mime: i.mime.to_string(), date: i.date, size: i.size, width: i.width, height: i.height });
@@ -249,10 +267,15 @@ pub fn delete_all() {
 mod tests {
     use super::*;
 
+    /// The vault's folder and list are per process: one vault test at a time.
+    static ONE: Mutex<()> = Mutex::new(());
+
     /// Moves synthetic photos and a video into a test vault and back (GALLERYCTRL_TEST_LIB).
     #[test]
     fn add_view_restore() {
         let Ok(lib) = crate::test_env("GALLERYCTRL_TEST_LIB") else { return };
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        *ENTRIES.lock().unwrap() = None;
         let tmp = std::env::temp_dir().join(format!("gc-vault-{}", std::process::id()));
         let work = tmp.join("lib");
         std::fs::create_dir_all(&work).unwrap();
@@ -292,6 +315,74 @@ mod tests {
         assert!(video::frame(&video::Src::Vault(r), 128).is_some(), "video from the encrypted file");
         delete_all();
         assert!(entries().is_empty());
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// The files in the thumbnail store that belong to [items] (other tests use the store too).
+    fn store_files(items: &[MediaItem]) -> Vec<PathBuf> {
+        fn walk(d: &std::path::Path, out: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                if e.path().is_dir() { walk(&e.path(), out) } else { out.push(e.path()) }
+            }
+        }
+        let names: Vec<String> = items.iter().map(|i| format!("{}.png", crate::media::thumbs::md5_hex(video::uri(&i.path).as_bytes()))).collect();
+        let mut out = vec![];
+        walk(&crate::media::thumbs::store_dir(), &mut out);
+        out.retain(|p| names.iter().any(|n| p.file_name().unwrap().to_string_lossy() == *n));
+        out
+    }
+
+    /// Nothing of a vault item stays readable outside the vault: its thumbnails in the shared
+    /// store (ours and other programs', every size) go with the original, and the thumbnail the
+    /// vault makes for itself never passes through the store.
+    #[test]
+    fn no_plain_thumbnails_left() {
+        let Ok(lib) = crate::test_env("GALLERYCTRL_TEST_LIB") else { return };
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        *ENTRIES.lock().unwrap() = None;
+        let tmp = std::env::temp_dir().join(format!("gc-vault-leak-{}", std::process::id()));
+        let work = tmp.join("lib");
+        std::fs::create_dir_all(&work).unwrap();
+        for f in ["Camera/IMG_0003.jpg", "Camera/IMG_0004.jpg", "Videos/clip.mp4"] {
+            std::fs::copy(std::path::Path::new(&lib).join(f), work.join(std::path::Path::new(f).file_name().unwrap())).unwrap();
+        }
+        unsafe {
+            std::env::set_var("GALLERYCTRL_DATA", tmp.join("data"));
+            std::env::set_var("GALLERYCTRL_LIBRARY", &work);
+            std::env::set_var("XDG_CACHE_HOME", tmp.join("cache"));
+        }
+        load();
+        let items = crate::media::library::folder_items(&work);
+        assert_eq!(items.len(), 3);
+        // The grid showed them (128 and 256), and a file manager made its own (xx-large, a failed one).
+        for i in &items {
+            for px in [128, 256] {
+                assert!(crate::media::thumbs::load_blocking(&i.path, i.mime, i.mtime, px).is_some());
+            }
+            let name = format!("{}.png", crate::media::thumbs::md5_hex(video::uri(&i.path).as_bytes()));
+            for d in ["xx-large", "fail/gnome-thumbnail-factory"] {
+                let d = crate::media::thumbs::store_dir().join(d);
+                std::fs::create_dir_all(&d).unwrap();
+                std::fs::write(d.join(&name), b"x").unwrap();
+            }
+        }
+        assert_eq!(store_files(&items).len(), 12);
+        let keep = items.iter().find(|i| i.name == "IMG_0004.jpg").unwrap().clone();
+        let moved: Vec<_> = items.iter().filter(|i| i.name != keep.name).cloned().collect();
+        let stored = add(&moved);
+        assert_eq!(stored.len(), 2);
+        // Adding made no new plain thumbnail (the vault's own is encrypted).
+        assert_eq!(store_files(&items).len(), 12);
+        for i in &stored {
+            crate::media::edits::wipe_or_delete(&i.path);
+        }
+        // Only the photo that stayed in the library still has thumbnails.
+        assert_eq!(store_files(&stored).len(), 0);
+        assert_eq!(store_files(&[keep]).len(), 4);
+        for x in entries() {
+            assert!(thumbnail(&x).is_some());
+        }
+        delete_all();
         std::fs::remove_dir_all(&tmp).ok();
     }
 }

@@ -87,7 +87,9 @@ pub fn move_to_vault(win: &Window, items: Vec<MediaItem>) {
             let stored = stored.clone();
             let w3 = w2.clone();
             rt::spawn_local(async move {
+                let gone = stored.clone();
                 rt::thread(move || stored.iter().for_each(|i| edits::wipe_or_delete(&i.path))).await;
+                crate::media::thumbs::forget(&gone);
                 library::reload();
                 let _ = w3;
             });

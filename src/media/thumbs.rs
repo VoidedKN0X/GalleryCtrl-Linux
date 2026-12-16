@@ -30,6 +30,10 @@ fn class(px: u32) -> (u32, &'static str) {
 }
 
 pub fn store_dir() -> PathBuf {
+    // Unit tests get a store of their own, whatever the environment says.
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("gc-test-store-{}", std::process::id())).join("thumbnails");
+    }
     glib::user_cache_dir().join("thumbnails")
 }
 
@@ -129,6 +133,16 @@ fn uri(path: &Path) -> String {
 /// A thumbnail of a library file (blocking; for worker threads): from the store when it's up to
 /// date, otherwise made and stored.
 pub fn load_blocking(path: &Path, mime: &str, mtime: i64, px: u32) -> Option<gdk::Texture> {
+    load(path, mime, mtime, px, true)
+}
+
+/// [load_blocking] that never writes to the store: for files on their way into the vault, which
+/// must not leave a readable thumbnail behind.
+pub fn load_private(path: &Path, mime: &str, mtime: i64, px: u32) -> Option<gdk::Texture> {
+    load(path, mime, mtime, px, false)
+}
+
+fn load(path: &Path, mime: &str, mtime: i64, px: u32, store: bool) -> Option<gdk::Texture> {
     let (edge, dir) = class(px);
     let u = uri(path);
     let file = store_dir().join(dir).join(format!("{}.png", md5_hex(u.as_bytes())));
@@ -140,6 +154,9 @@ pub fn load_blocking(path: &Path, mime: &str, mtime: i64, px: u32) -> Option<gdk
         }
     }
     let tex = if mime.starts_with("video/") { video::frame(&video::Src::File(path.to_path_buf()), edge) } else { decode::load(decode::Source::File(path), edge).ok() }?;
+    if !store {
+        return Some(tex);
+    }
     // Stored for next time (and for other apps); a failure to store is no reason not to show it.
     let png = tex.save_to_png_bytes();
     let size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
@@ -152,7 +169,78 @@ pub fn load_blocking(path: &Path, mime: &str, mtime: i64, px: u32) -> Option<gdk
         let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600));
         let _ = std::fs::rename(&tmp, &file);
     }
+    // The file went away while its thumbnail was being made (deleted, or moved into the vault):
+    // no thumbnail of it stays.
+    if !path.exists() {
+        let _ = std::fs::remove_file(&file);
+    }
     Some(tex)
+}
+
+// ---------- Thumbnails of files that are gone ----------
+
+/// The store's folders that hold thumbnails: every size (other programs' too) and the
+/// "couldn't make one" markers under fail/.
+fn store_folders() -> Vec<PathBuf> {
+    let mut out = vec![];
+    for e in std::fs::read_dir(store_dir()).into_iter().flatten().flatten() {
+        let p = e.path();
+        if !p.is_dir() {
+            continue;
+        }
+        if e.file_name() == "fail" {
+            out.extend(std::fs::read_dir(&p).into_iter().flatten().flatten().map(|x| x.path()).filter(|x| x.is_dir()));
+        } else {
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// Removes every stored thumbnail of [path], whoever made it and at every size. Called when
+/// GalleryCtrl deletes, moves or renames a file, and when an original goes after its move into the
+/// vault: a deleted or hidden photo must not stay readable as a thumbnail.
+pub fn forget_file(path: &Path) {
+    let name = format!("{}.png", md5_hex(uri(path).as_bytes()));
+    for d in store_folders() {
+        let _ = std::fs::remove_file(d.join(&name));
+    }
+}
+
+/// The start of a file: enough for a thumbnail's text chunks, which come before its pixels.
+fn head(p: &Path) -> Vec<u8> {
+    use std::io::Read;
+    let mut buf = Vec::with_capacity(4096);
+    if let Ok(f) = std::fs::File::open(p) {
+        let _ = f.take(4096).read_to_end(&mut buf);
+    }
+    buf
+}
+
+/// Removes stored thumbnails whose file no longer exists, for files inside the library's folders
+/// ([roots], only those that are there right now) and for files named like something in the vault
+/// ([vault_names]). This clears what earlier versions left behind for photos moved into the vault,
+/// and what stays when another program deletes a photo. Returns how many were removed. Worker
+/// thread.
+pub fn sweep(roots: &[PathBuf], vault_names: &HashSet<String>) -> usize {
+    let roots: Vec<&PathBuf> = roots.iter().filter(|r| r.is_dir()).collect();
+    let mut removed = 0;
+    for d in store_folders() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.extension().and_then(|x| x.to_str()) != Some("png") {
+                continue;
+            }
+            let Some(u) = text_of(&head(&p), "Thumb::URI") else { continue };
+            let Ok((file, _)) = glib::filename_from_uri(&u) else { continue };
+            let ours = roots.iter().any(|r| file.starts_with(r)) || file.file_name().and_then(|n| n.to_str()).is_some_and(|n| vault_names.contains(n));
+            // Only when it's certain the file is gone (not when it can't be looked at).
+            if ours && matches!(file.try_exists(), Ok(false)) && std::fs::remove_file(&p).is_ok() {
+                removed += 1;
+            }
+        }
+    }
+    removed
 }
 
 // ---------- The loaders ----------
@@ -288,6 +376,20 @@ pub fn request(item: &MediaItem, px: u32, cancel: Arc<AtomicBool>, on: impl FnOn
     });
 }
 
+/// Forgets [items]' thumbnails in memory (they were deleted or moved into the vault). Main thread.
+pub fn forget(items: &[MediaItem]) {
+    MEM.with(|m| {
+        let mut m = m.borrow_mut();
+        for i in items {
+            for px in [128, 256, 512] {
+                if let Some(v) = m.map.remove(&key(i, px)) {
+                    m.bytes -= v.1;
+                }
+            }
+        }
+    });
+}
+
 /// Forgets everything in memory (the app locked).
 pub fn clear() {
     MEM.with(|m| *m.borrow_mut() = Mem::default());
@@ -311,5 +413,57 @@ mod tests {
         png.extend([0, 0, 0, 0]);
         let p = with_text(&png, &[("Thumb::MTime", "42".into())]);
         assert_eq!(text_of(&p, "Thumb::MTime").as_deref(), Some("42"));
+    }
+
+    /// The sweep removes thumbnails of files that are gone from the library's folders and of
+    /// files named like a vault item, and nothing else.
+    #[test]
+    fn sweep_removes_only_orphans() {
+        let tmp = std::env::temp_dir().join(format!("gc-sweep-{}", std::process::id()));
+        let (root, other) = (tmp.join("Pictures"), tmp.join("elsewhere"));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(root.join("here.jpg"), b"1").unwrap();
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        png.extend([0, 0, 0, 13]);
+        png.extend(b"IHDR");
+        png.extend([0u8; 17]);
+        png.extend([0, 0, 0, 0]);
+        png.extend(b"IDAT");
+        png.extend([0, 0, 0, 0]);
+        let thumb = |dir: &str, file: &Path| {
+            let d = store_dir().join(dir);
+            std::fs::create_dir_all(&d).unwrap();
+            let u = uri(file);
+            let p = d.join(format!("{}.png", md5_hex(u.as_bytes())));
+            // Padded like a real thumbnail, so the text is read from the start of a larger file.
+            let mut data = with_text(&png, &[("Thumb::URI", u), ("Thumb::MTime", "1".into())]);
+            data.extend(vec![0u8; 20_000]);
+            std::fs::write(&p, data).unwrap();
+            p
+        };
+        let here = thumb("normal", &root.join("here.jpg"));
+        let gone = thumb("large", &root.join("gone.jpg"));
+        let gone_xx = thumb("xx-large", &root.join("sub/gone too.jpg"));
+        let gone_fail = thumb("fail/some-program", &root.join("gone.jpg"));
+        let outside = thumb("normal", &other.join("not ours.jpg"));
+        let vaulted = thumb("normal", &other.join("secret.jpg"));
+        // A folder that isn't there right now (an unplugged card) keeps its thumbnails.
+        let unplugged = thumb("normal", &tmp.join("card/DCIM/a.jpg"));
+        let names = HashSet::from(["secret.jpg".to_string()]);
+        assert_eq!(sweep(&[root.clone(), tmp.join("card")], &names), 4);
+        for p in [&gone, &gone_xx, &gone_fail, &vaulted] {
+            assert!(!p.exists(), "{p:?}");
+        }
+        for p in [&here, &outside, &unplugged] {
+            assert!(p.exists(), "{p:?}");
+            std::fs::remove_file(p).unwrap();
+        }
+        // One file's thumbnails, every size.
+        let a = thumb("normal", &root.join("here.jpg"));
+        let b = thumb("fail/some-program", &root.join("here.jpg"));
+        forget_file(&root.join("here.jpg"));
+        assert!(!a.exists() && !b.exists());
+        std::fs::remove_dir_all(&tmp).ok();
     }
 }
