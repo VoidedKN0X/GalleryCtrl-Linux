@@ -78,6 +78,7 @@ headerbar.ctrl-tabhead { padding: 16px 14px 0 6px; min-height: 44px; background:
 .lock-badge { border-radius: 24px; background: var(--accent-bg-color); color: var(--accent-fg-color); min-width: 72px; min-height: 72px; }
 .brand { font-weight: 700; font-size: 0.75em; letter-spacing: 2px; color: var(--ctrl-muted); }
 .pin-dots { font-size: 21pt; letter-spacing: 8px; color: var(--window-fg-color); }
+.pin-dots.pin-dots-long { font-size: 14pt; letter-spacing: 4px; }
 .pin-key { min-width: 72px; min-height: 56px; font-size: 16.5pt; border-radius: 999px; }
 
 /* Sub screen top bars (ScreenTopBar): a 44 square back button with a thin edge, 14 apart from the
@@ -146,3 +147,5 @@ levelbar.share-bar trough { min-height: 6px; }
 
 /* What the floating bar blurs lies on the page background (blurbar.rs), like Haze's backgroundColor. */
 .ctrl-blur-source { background-color: var(--window-bg-color); }
+/* Messages above the floating tab bar. */
+toastoverlay.above-bar > toast { margin-bottom: 76px; }
