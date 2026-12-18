@@ -68,6 +68,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.7" date="2026-12-18">
+      <description>
+        <p>The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed, the app locks when the phone's screen locks. PINs of 10 to 12 digits fit on the lock screen. Messages appear above the tab bar. No readable thumbnails of vault items stay behind.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.7</url>
+    </release>
     <release version="1.0.6" date="2026-12-16">
       <description>
         <p>Privacy and polish: data the app keeps (history, recents, saved forecasts and similar) is now encrypted at rest with a key in your keyring; GalleryCtrl no longer leaves thumbnails of vaulted or deleted photos behind; lower idle CPU in SkyCtrl; layout fixes found in the final review.</p>
