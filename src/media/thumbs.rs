@@ -147,7 +147,10 @@ fn load(path: &Path, mime: &str, mtime: i64, px: u32, store: bool) -> Option<gdk
     let u = uri(path);
     let file = store_dir().join(dir).join(format!("{}.png", md5_hex(u.as_bytes())));
     if let Ok(bytes) = std::fs::read(&file) {
-        if text_of(&bytes, "Thumb::MTime").and_then(|m| m.parse::<i64>().ok()) == Some(mtime) {
+        // A stored thumbnail larger than its class is made again (versions up to 1.0.7 stored JPEG
+        // photos at their full size).
+        let fits = bytes.get(16..24).is_some_and(|d| u32::from_be_bytes([d[0], d[1], d[2], d[3]]).max(u32::from_be_bytes([d[4], d[5], d[6], d[7]])) <= edge);
+        if fits && text_of(&bytes, "Thumb::MTime").and_then(|m| m.parse::<i64>().ok()) == Some(mtime) {
             if let Ok(t) = gdk::Texture::from_bytes(&glib::Bytes::from_owned(bytes)) {
                 return Some(t);
             }

@@ -86,8 +86,11 @@ struct Inner {
     handle_drag: Cell<bool>,
 }
 
+/// The thumbnail size for a grid of [columns]: a tile is a third of a phone's width at three
+/// columns, on a screen with three pixels to the point, and shows the shorter side of the picture.
+/// Smaller thumbnails are stretched and look soft.
 fn px_for(columns: u32) -> u32 {
-    if columns >= 4 { 128 } else { 256 }
+    if columns >= 6 { 256 } else { 512 }
 }
 
 impl Grid {

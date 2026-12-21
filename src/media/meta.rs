@@ -162,6 +162,10 @@ pub fn parse_tiff(b: &[u8]) -> Option<Exif> {
             0x010F => x.make = t.string(ty, count, field),
             0x0110 => x.model = t.string(ty, count, field),
             0x0112 => x.orientation = t.number(ty, field).unwrap_or(1) as u16,
+            // TIFF/EP and many DNGs keep these in the first directory.
+            0x9003 => x.date_time_original = t.string(ty, count, field),
+            0x829A => x.exposure = t.rational(ty, field, 0),
+            0x8827 => x.iso = t.number(ty, field),
             0x8769 => exif_ifd = t.u32(field).map(|v| v as usize),
             0x8825 => gps_ifd = t.u32(field).map(|v| v as usize),
             _ => {}
@@ -258,6 +262,12 @@ pub fn stored_size(path: &Path) -> Option<(u32, u32)> {
     if head.get(4..8) == Some(b"ftyp") {
         let at = find(&head, b"ispe")?;
         return Some((be32(at + 8)?, be32(at + 12)?));
+    }
+    // DNG: the sensor picture's size (the first directory may be a small preview).
+    if head.starts_with(b"II*\0") || head.starts_with(b"MM\0*") {
+        if super::raw::is_dng(&head) {
+            return super::raw::size(&head);
+        }
     }
     let _ = be16;
     None

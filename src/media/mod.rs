@@ -6,6 +6,7 @@ pub mod library;
 pub mod meta;
 pub mod mime;
 pub mod onthisday;
+pub mod raw;
 pub mod storage;
 pub mod thumbs;
 pub mod vault;

@@ -120,7 +120,14 @@ impl Image {
         }
         let mut err = std::ptr::null_mut();
         let f = check(unsafe { gly_image_get_specific_frame(self.img.0, req.0, &mut err) }, err)?;
-        to_frame(&f)
+        let mut f = to_frame(&f)?;
+        // The size asked for is only a wish to the loaders: the JPEG one hands back the whole
+        // picture. A thumbnail must be a thumbnail (a 13 MP texture for every tile of the grid
+        // fills the phone's memory, and was stored as a full-size PNG in the thumbnail store).
+        if max_edge > 0 {
+            f.texture = shrink(f.texture, max_edge);
+        }
+        Ok(f)
     }
     /// The next frame of an animation (loops at the end).
     pub fn next(&self) -> Result<Frame, String> {
@@ -130,9 +137,101 @@ impl Image {
     }
 }
 
-/// A picture scaled so its longer side is at most [max_edge] (0: full size).
+/// A picture scaled so its longer side is at most [max_edge] (0: full size). RAW photos (DNG) are
+/// developed here (raw.rs): the phone's loaders show their sensor data as a black picture.
 pub fn load(src: Source, max_edge: u32) -> Result<gdk::Texture, String> {
+    let bytes = match &src {
+        Source::File(p) if dng_file(p) => std::fs::read(p).ok().map(glib::Bytes::from_owned),
+        Source::Bytes(b) if super::raw::is_dng(b) => Some(b.clone()),
+        _ => None,
+    };
+    if let Some(b) = bytes {
+        match super::raw::develop(&b, max_edge) {
+            Some(super::raw::Raw::Developed(d)) => return Ok(rgb_texture(d)),
+            Some(super::raw::Raw::Preview(range, orientation)) => {
+                let jpeg = glib::Bytes::from_bytes(&b, range);
+                if let Ok(f) = open(Source::Bytes(jpeg)).and_then(|i| i.frame(max_edge)) {
+                    return Ok(turned(f.texture, orientation));
+                }
+            }
+            None => {}
+        }
+        return open(Source::Bytes(b))?.frame(max_edge).map(|f| f.texture);
+    }
     open(src)?.frame(max_edge).map(|f| f.texture)
+}
+
+/// [t] made smaller so its longer side is [max_edge] (each new pixel the average of the pixels
+/// it covers); as it is when it already fits.
+pub fn shrink(t: gdk::Texture, max_edge: u32) -> gdk::Texture {
+    let (w, h) = (t.width() as usize, t.height() as usize);
+    if max_edge == 0 || w.max(h) <= max_edge as usize || w == 0 || h == 0 {
+        return t;
+    }
+    let mut d = gdk::TextureDownloader::new(&t);
+    d.set_format(gdk::MemoryFormat::R8g8b8a8Premultiplied);
+    let (bytes, stride) = d.download_bytes();
+    let (out, ow, oh) = shrink_rgba(&bytes, w, h, stride, max_edge as usize);
+    gdk::MemoryTexture::new(ow as i32, oh as i32, gdk::MemoryFormat::R8g8b8a8Premultiplied, &glib::Bytes::from_owned(out), ow * 4).upcast()
+}
+
+/// Area average of 4-byte pixels to at most [max_edge] on the longer side: (pixels, width, height).
+pub fn shrink_rgba(src: &[u8], w: usize, h: usize, stride: usize, max_edge: usize) -> (Vec<u8>, usize, usize) {
+    let long = w.max(h);
+    let (ow, oh) = ((w * max_edge / long).max(1), (h * max_edge / long).max(1));
+    let mut out = vec![0u8; ow * oh * 4];
+    let xs: Vec<(usize, usize)> = (0..ow).map(|x| (x * w / ow, ((x + 1) * w / ow).max(x * w / ow + 1).min(w))).collect();
+    for y in 0..oh {
+        let (y0, y1) = (y * h / oh, ((y + 1) * h / oh).max(y * h / oh + 1).min(h));
+        for (x, (x0, x1)) in xs.iter().enumerate() {
+            let mut sum = [0u32; 4];
+            for yy in y0..y1 {
+                let row = &src[yy * stride + x0 * 4..yy * stride + x1 * 4];
+                for p in row.chunks_exact(4) {
+                    for c in 0..4 {
+                        sum[c] += p[c] as u32;
+                    }
+                }
+            }
+            let n = ((y1 - y0) * (x1 - x0)) as u32;
+            let o = (y * ow + x) * 4;
+            for c in 0..4 {
+                out[o + c] = ((sum[c] + n / 2) / n) as u8;
+            }
+        }
+    }
+    (out, ow, oh)
+}
+
+/// A DNG by its name and its first bytes.
+fn dng_file(p: &Path) -> bool {
+    use std::io::Read;
+    if !p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("dng") || e.eq_ignore_ascii_case("tif") || e.eq_ignore_ascii_case("tiff")) {
+        return false;
+    }
+    let mut head = vec![0u8; 4096];
+    let n = std::fs::File::open(p).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+    super::raw::is_dng(&head[..n])
+}
+
+fn rgb_texture(d: super::raw::Developed) -> gdk::Texture {
+    gdk::MemoryTexture::new(d.width as i32, d.height as i32, gdk::MemoryFormat::R8g8b8, &glib::Bytes::from_owned(d.rgb), d.width as usize * 3).upcast()
+}
+
+/// [t] turned upright for an EXIF orientation (a DNG's preview is stored as the sensor sees it).
+fn turned(t: gdk::Texture, orientation: u16) -> gdk::Texture {
+    if !(2..=8).contains(&orientation) {
+        return t;
+    }
+    let (w, h) = (t.width() as usize, t.height() as usize);
+    let mut d = gdk::TextureDownloader::new(&t);
+    d.set_format(gdk::MemoryFormat::R8g8b8);
+    let (bytes, stride) = d.download_bytes();
+    let mut rgb = Vec::with_capacity(w * h * 3);
+    for y in 0..h {
+        rgb.extend_from_slice(&bytes[y * stride..y * stride + w * 3]);
+    }
+    rgb_texture(super::raw::upright(rgb, w as u32, h as u32, orientation))
 }
 
 /// Plays an animation: frames are decoded on a thread of their own, two ahead, and arrive on the
@@ -161,4 +260,34 @@ pub fn animate(src_path: Option<std::path::PathBuf>, bytes: Option<glib::Bytes>)
         }
     });
     rx
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shrinks_to_the_edge_asked() {
+        // 8x4, left half red, right half blue, with a stride wider than the row.
+        let (w, h, stride) = (8usize, 4usize, 40usize);
+        let mut src = vec![0u8; stride * h];
+        for y in 0..h {
+            for x in 0..w {
+                let o = y * stride + x * 4;
+                src[o + if x < 4 { 0 } else { 2 }] = 255;
+                src[o + 3] = 255;
+            }
+        }
+        let (out, ow, oh) = shrink_rgba(&src, w, h, stride, 4);
+        assert_eq!((ow, oh), (4, 2));
+        assert_eq!(&out[..4], &[255, 0, 0, 255]);
+        assert_eq!(&out[12..16], &[0, 0, 255, 255]);
+        // An odd size: every pixel of the result is an average of real pixels (no black edge).
+        let (out, ow, oh) = shrink_rgba(&vec![200u8; 7 * 4 * 5], 7, 5, 28, 3);
+        assert_eq!((ow, oh), (3, 2));
+        assert!(out.iter().all(|v| *v == 200));
+        // A camera photo's size down to a grid tile.
+        let (_, ow, oh) = shrink_rgba(&vec![9u8; 4200 * 4 * 3120], 4200, 3120, 16800, 256);
+        assert_eq!((ow, oh), (256, 190));
+    }
 }
