@@ -68,6 +68,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.8" date="2026-12-21">
+      <description>
+        <p>RAW photos (DNG) showed as black pictures: GalleryCtrl now develops them itself, also the ones taken before. Thumbnails were stored at the full size of the photo (slow, and hundreds of MB): they are small again and sharp in the grid.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.8</url>
+    </release>
     <release version="1.0.7" date="2026-12-18">
       <description>
         <p>The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed, the app locks when the phone's screen locks. PINs of 10 to 12 digits fit on the lock screen. Messages appear above the tab bar. No readable thumbnails of vault items stay behind.</p>
