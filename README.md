@@ -1,6 +1,6 @@
 # GalleryCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/GalleryCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/GalleryCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/GalleryCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/GalleryCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/GalleryCtrl-Linux?label=release)](https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 **A private, offline gallery for your photos and videos, with an encrypted vault, for postmarketOS / Phosh.**
 
@@ -132,6 +132,46 @@ It installs into `~/.local` (no root). Open GalleryCtrl from the app grid (long-
 **Albums**). To make it your photo and video app, use Settings > Library > Use as default for photos /
 videos. Fingerprint unlock needs fprintd with an enrolled finger.
 
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum GalleryCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify GalleryCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/GalleryCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
+
+## Privacy
+
+GalleryCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/GalleryCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
+
+## What can't exist on Phosh
+
+**Hide in screenshots** and **Hide in recent apps**: Wayland compositors give apps no way to keep their
+window out of screenshots or the app switcher, so those switches are left out (a settings file from Android
+that has them on is still restored, and saved back unchanged). **Being the system photo picker**: Linux
+apps ask for files through the desktop portal's FileChooser, whose backend is part of the desktop
+(xdg-desktop-portal-gtk/gnome), not something an app can register as, so GalleryCtrl can't appear in other
+apps' "Open file" dialogs; it offers `galleryctrl --pick` instead, and the Open-with/default-app handler for
+viewing. **Android's permission screen and "limited access"** (only some photos) map to choosing the
+library's folders. **"Set as" contact photo**: there's no contacts API to hand a photo to, so "Set as" sets
+the wallpaper. **Ultra HDR**: Phosh has no HDR output, so gain maps aren't shown in HDR. **The phone's
+screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so the reset is confirmed in the
+app. **Android's Keystore** maps to the keyring (gnome-keyring). **Android's delete and modify
+confirmations** (MediaStore requests) map to GalleryCtrl's own confirmation dialogs, and favourites,
+which Android keeps in its media library, are kept in `~/.local/share/galleryctrl/favourites.json`. **The
+one-time conversion of vaults from GalleryCtrl 0.6.0 and older** doesn't apply: there were never old-format
+vaults on Linux. **Per-app language** is an Android setting; GalleryCtrl follows the phone's language.
+**Wallpaper colours (Material You)**: Phosh offers one accent colour rather than a scheme taken from the
+wallpaper, so "Colour from wallpaper" works the tones out from that accent. **Themed
+(monochrome) launcher icons** don't exist in Phosh; the app icon is the Android launcher icon on its tile.
+
 ## Development
 
 Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
@@ -195,38 +235,6 @@ Native apps for self-hosted services and everyday tools, all with the same desig
 | WakeCtrl | Keep the screen awake, per app or while charging | [WakeCtrl](https://github.com/VoidedKN0X/WakeCtrl) | – |
 | WrtCtrl | Manage your OpenWrt router | [WrtCtrl](https://github.com/VoidedKN0X/WrtCtrl) | [WrtCtrl-Linux](https://github.com/VoidedKN0X/WrtCtrl-Linux) |
 
-## Built by GitHub
-
-**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
-from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
-builds has no secrets and the job that publishes runs none of the app's code.
-
-**Check a download.** Compare `sha256sum GalleryCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
-the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
-`gh attestation verify GalleryCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/GalleryCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
-(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
-
-## Licence
+## License
 
 GPL-3.0, like GalleryCtrl.
-
-## What can't exist on Phosh
-
-**Hide in screenshots** and **Hide in recent apps**: Wayland compositors give apps no way to keep their
-window out of screenshots or the app switcher, so those switches are left out (a settings file from Android
-that has them on is still restored, and saved back unchanged). **Being the system photo picker**: Linux
-apps ask for files through the desktop portal's FileChooser, whose backend is part of the desktop
-(xdg-desktop-portal-gtk/gnome), not something an app can register as, so GalleryCtrl can't appear in other
-apps' "Open file" dialogs; it offers `galleryctrl --pick` instead, and the Open-with/default-app handler for
-viewing. **Android's permission screen and "limited access"** (only some photos) map to choosing the
-library's folders. **"Set as" contact photo**: there's no contacts API to hand a photo to, so "Set as" sets
-the wallpaper. **Ultra HDR**: Phosh has no HDR output, so gain maps aren't shown in HDR. **The phone's
-screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so the reset is confirmed in the
-app. **Android's Keystore** maps to the keyring (gnome-keyring). **Android's delete and modify
-confirmations** (MediaStore requests) map to GalleryCtrl's own confirmation dialogs, and favourites,
-which Android keeps in its media library, are kept in `~/.local/share/galleryctrl/favourites.json`. **The
-one-time conversion of vaults from GalleryCtrl 0.6.0 and older** doesn't apply: there were never old-format
-vaults on Linux. **Per-app language** is an Android setting; GalleryCtrl follows the phone's language.
-**Wallpaper colours (Material You)**: Phosh offers one accent colour rather than a scheme taken from the
-wallpaper, so "Colour from wallpaper" works the tones out from that accent. **Themed
-(monochrome) launcher icons** don't exist in Phosh; the app icon is the Android launcher icon on its tile.

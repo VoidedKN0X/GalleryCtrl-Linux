@@ -1,0 +1,41 @@
+# Changelog
+
+What changed in each release of GalleryCtrl for Linux, newest first. Every release on the [Releases page](https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases) has the same notes, with the download and its SHA-256.
+
+This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
+
+## v1.0.8 (2026-12-21)
+
+RAW photos (DNG) showed as black pictures: GalleryCtrl now develops them itself, also the ones taken before. Thumbnails were stored at the full size of the photo (slow, and hundreds of MB): they are small again and sharp in the grid.
+
+## v1.0.7 (2026-12-18)
+
+The app lock is harder to get around: the PIN is also tied to a secret in the phone's keyring, the lock stays on when its settings file is removed, the app locks when the phone's screen locks. PINs of 10 to 12 digits fit on the lock screen. Messages appear above the tab bar. No readable thumbnails of vault items stay behind.
+
+## v1.0.6 (2026-12-16)
+
+Privacy and polish: data the app keeps (history, recents, saved forecasts and similar) is now encrypted at rest with a key in your keyring; GalleryCtrl no longer leaves thumbnails of vaulted or deleted photos behind; lower idle CPU in SkyCtrl; layout fixes found in the final review.
+
+## v1.0.5 (2026-12-15)
+
+The floating tab bar sits lower: 12 px above the bottom edge instead of higher up, with lists, mini player, buttons and toasts moved along.
+
+## v1.0.4 (2026-12-15)
+
+Fixes from a security review and testing on a real phone: the app lock checks one PIN at a time (also for Enter on a keyboard), plus app-specific fixes listed in the commits.
+
+## v1.0.3 (2026-12-15)
+
+Full review: memory leaks fixed, lower idle battery use, smoother scrolling with the Android blur, text grows with the system text size, no keyboard popping up on page open, a "Run in the background" switch where the app can run in the background, translations and dates in your language, and many smaller look and stability fixes.
+
+## v1.0.2 (2026-12-14)
+
+Screens line up with the Android app: content and top bars 20 px from both edges, no doubled top bar padding.
+
+## v1.0.1 (2026-12-14)
+
+The Ctrl Tonal look of the Android app: colours from one tone (colour from the system accent by default), floating tab bar, new cards and top bars, Enhance! pill, system fonts. Storage tiles no longer run wider than the screen.
+
+## v1.0.0 (2026-12-14)
+
+First release.
