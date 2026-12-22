@@ -68,6 +68,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.9" date="2026-12-22">
+      <description>
+        <p>A password-protected copy of the vault: Vault &gt; menu &gt; Export the vault to a file writes everything in it to one encrypted file you can keep elsewhere, and Bring in a vault export adds such a file back, on this or another phone (until now a lost or reset phone took the vault with it). Tapping the tab that is already open scrolls back to the top, and long messages wrap instead of being cut off.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.9</url>
+    </release>
     <release version="1.0.8" date="2026-12-21">
       <description>
         <p>RAW photos (DNG) showed as black pictures: GalleryCtrl now develops them itself, also the ones taken before. Thumbnails were stored at the full size of the photo (slow, and hundreds of MB): they are small again and sharp in the grid.</p>

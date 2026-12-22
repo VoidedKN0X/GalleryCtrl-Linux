@@ -4,6 +4,10 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.9 (2026-12-22)
+
+A password-protected copy of the vault: Vault > menu > Export the vault to a file writes everything in it to one encrypted file you can keep elsewhere, and Bring in a vault export adds such a file back, on this or another phone (until now a lost or reset phone took the vault with it). Tapping the tab that is already open scrolls back to the top, and long messages wrap instead of being cut off.
+
 ## v1.0.8 (2026-12-21)
 
 RAW photos (DNG) showed as black pictures: GalleryCtrl now develops them itself, also the ones taken before. Thumbnails were stored at the full size of the photo (slow, and hundreds of MB): they are small again and sharp in the grid.
