@@ -77,6 +77,12 @@ Part of the Ctrl series by VKNXWorks.
   thumbnails in the shared thumbnail store (every size, also the file manager's), so nothing of a
   vault item stays readable outside the vault. The vault can ask for your app PIN every time you
   open it
+- **A copy of the vault:** the vault key never leaves this phone, so a lost or reset phone would take
+  the vault with it. *Vault > ⋮ > Export the vault to a file* writes everything in it to one file,
+  encrypted with a password you choose (PBKDF2-SHA256 with 600,000 rounds, AES-256-GCM in 64 KB pieces;
+  names, dates and thumbnails are encrypted too), and *Bring in a vault export* adds such a file to the
+  vault on this or another phone. Nothing is uploaded: you decide where the file goes. The format is
+  described at the top of [`src/media/vaultexport.rs`](src/media/vaultexport.rs)
 - **Delete means deleted:** there's no trash bin, so deleted photos don't linger in a hidden folder,
   and their thumbnails go too (also thumbnails left behind when another app deleted a photo: they
   are cleared when GalleryCtrl starts). GalleryCtrl asks you to confirm each delete

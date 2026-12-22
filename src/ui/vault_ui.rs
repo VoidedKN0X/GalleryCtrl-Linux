@@ -117,7 +117,31 @@ fn page(win: &Window) -> adw::NavigationPage {
     }
     let b = build.clone();
     events::on(Event::Vault, &col, move || b());
-    let p = crate::ui::settings::sub_page(t("Vault"), "vault", &col);
+    let bar = BackBar::new(t("Vault"), None);
+    let more = gtk::Button::builder().icon_name("view-more-symbolic").tooltip_text(t("Copy of the vault")).css_classes(["square-button"]).valign(gtk::Align::Center).build();
+    more.update_property(&[gtk::accessible::Property::Label(t("Copy of the vault"))]);
+    let w = win.clone();
+    more.connect_clicked(move |_| copy_sheet(&w));
+    bar.pack_end(&more);
+    let tv = adw::ToolbarView::new();
+    tv.add_top_bar(&bar.hb);
+    tv.set_content(Some(&col));
+    let p = adw::NavigationPage::builder().title(t("Vault")).tag("vault").child(&tv).build();
+    match crate::test_env("GALLERYCTRL_VAULT_COPY").as_deref() {
+        Ok("sheet") => {
+            let w = win.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_millis(900), move || copy_sheet(&w));
+        }
+        Ok("export") => {
+            let w = win.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_millis(900), move || export(&w));
+        }
+        Ok(v) if v.starts_with("import:") => {
+            let (w, f) = (win.clone(), std::path::PathBuf::from(&v[7..]));
+            glib::timeout_add_local_once(std::time::Duration::from_millis(900), move || import_password(&w, f));
+        }
+        _ => {}
+    }
     // Leaving the vault closes it again (its PIN is asked next time).
     let w = win.clone();
     p.connect_hidden(move |p| {
@@ -214,4 +238,177 @@ fn viewer(win: &Window, e: VaultEntry) {
         }
     });
     win.push(&page);
+}
+
+/// The vault's "copy" sheet: a password-protected export to keep elsewhere, and bringing one back.
+fn copy_sheet(win: &Window) {
+    let (d, list) = crate::ui::actions::sheet(win, Some(t("Copy of the vault")));
+    let w = win.clone();
+    let r = crate::ui::actions::sheet_row(&d, &list, t("Export the vault to a file"), Some(t("One file, encrypted with a password you choose. Keep it somewhere else: the vault itself can't be read on another phone or after a reset.")), "galleryctrl-download-symbolic", move || export(&w));
+    r.set_subtitle_lines(0);
+    r.set_sensitive(!vault::entries().is_empty());
+    let w = win.clone();
+    let r = crate::ui::actions::sheet_row(&d, &list, t("Bring in a vault export"), Some(t("Adds the photos and videos of an export file to this vault. The file isn't changed.")), "galleryctrl-upload-symbolic", move || {
+        lock::expect_return();
+        let fd = gtk::FileDialog::builder().modal(true).title(t("Bring in a vault export")).build();
+        let w2 = w.clone();
+        fd.open(Some(w.widget()), gtk::gio::Cancellable::NONE, move |res| {
+            if let Some(p) = res.ok().and_then(|f| f.path()) {
+                import_password(&w2, p);
+            }
+        });
+    });
+    r.set_subtitle_lines(0);
+}
+
+fn password_row(title: &str) -> adw::PasswordEntryRow {
+    adw::PasswordEntryRow::builder().title(title).build()
+}
+
+/// A small dialog that stays while a copy is written or read.
+fn busy(win: &Window, text: &str) -> (adw::Dialog, gtk::Label) {
+    let l = label(text, &["dim-label"]);
+    l.set_wrap(true);
+    l.set_justify(gtk::Justification::Center);
+    let b = vbox(14);
+    b.set_margin_top(28);
+    b.set_margin_bottom(28);
+    b.set_margin_start(24);
+    b.set_margin_end(24);
+    b.append(&adw::Spinner::builder().width_request(32).height_request(32).halign(gtk::Align::Center).build());
+    b.append(&l);
+    let d = adw::Dialog::builder().can_close(false).content_width(320).child(&b).build();
+    d.present(Some(win.widget()));
+    (d, l)
+}
+
+fn export(win: &Window) {
+    let pw = password_row(t("Password"));
+    let again = password_row(t("Password again"));
+    let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
+    list.append(&pw);
+    list.append(&again);
+    let note = label("", &["caption", "dim-label"]);
+    note.set_wrap(true);
+    note.set_xalign(0.0);
+    let b = vbox(10);
+    b.append(&list);
+    b.append(&note);
+    let d = adw::AlertDialog::new(Some(t("Export the vault")), Some(t("The file can only be opened with this password. It isn't kept anywhere: if you forget it, the copy can't be read.")));
+    d.set_extra_child(Some(&b));
+    d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Export"))]);
+    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
+    d.set_response_enabled("ok", false);
+    d.set_close_response("cancel");
+    let check = {
+        let (pw, again, note, d) = (pw.clone(), again.clone(), note.clone(), d.clone());
+        Rc::new(move || {
+            let (a, b) = (pw.text(), again.text());
+            let short = a.chars().count() < crate::media::vaultexport::PASSWORD_MIN;
+            note.set_label(&if short { crate::i18n::f("At least {n} characters", &[("n", &crate::media::vaultexport::PASSWORD_MIN)]) } else if a != b { t("The two passwords differ").to_string() } else { String::new() });
+            d.set_response_enabled("ok", !short && a == b);
+        })
+    };
+    check();
+    for r in [&pw, &again] {
+        let c = check.clone();
+        r.connect_changed(move |_| c());
+    }
+    if let Ok(v) = crate::test_env("GALLERYCTRL_VAULT_PW") {
+        pw.set_text(&v);
+        again.set_text(&crate::test_env("GALLERYCTRL_VAULT_PW2").unwrap_or(v));
+    }
+    let w = win.clone();
+    d.connect_response(None, move |_, r| {
+        if r != "ok" {
+            return;
+        }
+        let password = pw.text().to_string();
+        lock::expect_return();
+        let fd = gtk::FileDialog::builder().modal(true).initial_name(format!("galleryctrl-vault-{}.gcvault", crate::ui::util::today_iso())).build();
+        let w2 = w.clone();
+        let go = move |dest: std::path::PathBuf| {
+            let (bd, bl) = busy(&w2, t("Exporting the vault…"));
+            let (tx, rx) = async_channel::unbounded::<(usize, usize)>();
+            rt::spawn_local(async move {
+                while let Ok((done, total)) = rx.recv().await {
+                    bl.set_label(&crate::i18n::f("Exporting the vault… {done} of {total}", &[("done", &(done + 1)), ("total", &total)]));
+                }
+            });
+            let w3 = w2.clone();
+            rt::spawn_local(async move {
+                let r = rt::thread(move || vault::export_to(&dest, &password, &|a, b| { let _ = tx.try_send((a, b)); })).await;
+                bd.force_close();
+                match r {
+                    Ok(n) => w3.toast(&crate::i18n::plural(n as i64, "Vault exported: {n} item", "Vault exported: {n} items", &[])),
+                    Err(_) => w3.toast(t("Couldn't write the export file")),
+                }
+            });
+        };
+        if let Ok(p) = crate::test_env("GALLERYCTRL_VAULT_OUT") {
+            go(std::path::PathBuf::from(p));
+            return;
+        }
+        fd.save(Some(w.widget()), gtk::gio::Cancellable::NONE, move |res| {
+            if let Some(p) = res.ok().and_then(|f| f.path()) {
+                go(p);
+            }
+        });
+    });
+    auto_respond(&d);
+    d.present(Some(win.widget()));
+}
+
+fn import_password(win: &Window, file: std::path::PathBuf) {
+    let pw = password_row(t("Password"));
+    let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
+    list.append(&pw);
+    let d = adw::AlertDialog::new(Some(t("Bring in a vault export")), Some(t("Enter the password this export was made with.")));
+    d.set_extra_child(Some(&list));
+    d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Bring in"))]);
+    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
+    d.set_close_response("cancel");
+    if let Ok(v) = crate::test_env("GALLERYCTRL_VAULT_PW") {
+        pw.set_text(&v);
+    }
+    let w = win.clone();
+    d.connect_response(None, move |_, r| {
+        if r != "ok" {
+            return;
+        }
+        use crate::media::vaultexport::ImportError;
+        let (password, file, w2) = (pw.text().to_string(), file.clone(), w.clone());
+        let (bd, bl) = busy(&w, t("Bringing in the vault export…"));
+        let (tx, rx) = async_channel::unbounded::<usize>();
+        rt::spawn_local(async move {
+            while let Ok(n) = rx.recv().await {
+                bl.set_label(&crate::i18n::f("Bringing in the vault export… {n}", &[("n", &n)]));
+            }
+        });
+        rt::spawn_local(async move {
+            let f2 = file.clone();
+            let r = rt::thread(move || vault::import_from(&f2, &password, &|n| { let _ = tx.try_send(n); })).await;
+            bd.force_close();
+            match r {
+                Err(ImportError::WrongPassword) => {
+                    w2.toast(t("Wrong password"));
+                    import_password(&w2, file);
+                }
+                Err(ImportError::NotAnExport) => w2.toast(t("This isn't a GalleryCtrl vault export")),
+                Err(ImportError::Io(_)) => w2.toast(t("Couldn't read the file")),
+                Ok(r) => {
+                    let mut msg = crate::i18n::plural(r.added as i64, "{n} item added to the vault", "{n} items added to the vault", &[]);
+                    if r.already > 0 {
+                        msg = format!("{msg} · {}", crate::i18n::f("{n} already there", &[("n", &r.already)]));
+                    }
+                    if r.damaged > 0 || !r.complete {
+                        msg = format!("{msg}. {}", t("The file is damaged or incomplete: not everything could be brought in."));
+                    }
+                    w2.toast(&msg);
+                }
+            }
+        });
+    });
+    auto_respond(&d);
+    d.present(Some(win.widget()));
 }

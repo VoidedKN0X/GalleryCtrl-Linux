@@ -10,5 +10,6 @@ pub mod raw;
 pub mod storage;
 pub mod thumbs;
 pub mod vault;
+pub mod vaultexport;
 pub mod vaultformat;
 pub mod video;

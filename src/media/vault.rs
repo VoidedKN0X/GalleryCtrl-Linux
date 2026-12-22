@@ -249,6 +249,90 @@ pub fn remove(e: &VaultEntry) {
     let _ = save(&key, entries().into_iter().filter(|x| x.id != e.id).collect());
 }
 
+/// Writes a password-protected copy of everything in the vault to [dest] ([vaultexport]); the
+/// vault itself is left as it is. Returns the number of items written. [progress] gets (done, total).
+pub fn export_to(dest: &std::path::Path, password: &str, progress: &dyn Fn(usize, usize)) -> std::io::Result<usize> {
+    use crate::media::vaultexport::{Details, Writer};
+    let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
+    let key = keys::get(false).ok_or_else(|| std::io::Error::other("no key"))?;
+    let list = entries();
+    let tmp = dest.with_extension("gcvault.part");
+    let r = (|| {
+        let mut w = Writer::create(&tmp, password)?;
+        for (i, e) in list.iter().enumerate() {
+            progress(i, list.len());
+            let thumb = ChunkedReader::open(&thumb_file(&e.id), &key).and_then(|mut r| r.read_all()).unwrap_or_default();
+            let mut r = ChunkedReader::open(&chunked(&e.id), &key)?;
+            let d = Details { name: e.name.clone(), mime: e.mime.clone(), date: e.date, size: r.size, width: e.width, height: e.height };
+            w.add(&d, &thumb, |out| r.copy_to(out).map(|_| ()))?;
+        }
+        let n = w.finish()?;
+        std::fs::rename(&tmp, dest)?;
+        Ok(n as usize)
+    })();
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r
+}
+
+/// Adds everything from a vault export to the vault. What is already there (same name, size and
+/// date) is left alone; the export file isn't changed.
+pub fn import_from(src: &std::path::Path, password: &str, progress: &dyn Fn(usize)) -> Result<crate::media::vaultexport::Imported, crate::media::vaultexport::ImportError> {
+    use crate::media::vaultexport::{ImportError, Imported, Next, Reader};
+    if ENTRIES.lock().unwrap().is_none() {
+        load();
+    }
+    let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
+    let mut r = Reader::open(src, password)?;
+    // The password is checked on the first record before the vault's key is made or asked for.
+    let mut next = r.next()?;
+    let key = keys::get(true).ok_or_else(|| ImportError::Io("no key".into()))?;
+    let _ = std::fs::create_dir_all(dir());
+    let mut list = entries();
+    let mut res = Imported::default();
+    let mut seen = 0u64;
+    loop {
+        match next {
+            Next::Entry(e) => {
+                seen += 1;
+                progress(seen as usize);
+                let d = &e.details;
+                if list.iter().any(|x| x.name == d.name && x.size == d.size && x.date == d.date) {
+                    res.already += 1;
+                } else {
+                    let id = new_id();
+                    let scratch = dir().join(format!("{id}.import.tmp"));
+                    let ok = vaultformat::write_file(&chunked(&id), &key, |w| r.copy_entry(&e, &scratch, w));
+                    if ok.is_err() {
+                        let _ = std::fs::remove_file(chunked(&id));
+                        res.damaged += 1;
+                    } else {
+                        if !e.thumbnail.is_empty() {
+                            let _ = vaultformat::write_file(&thumb_file(&id), &key, |w| w.write_all(&e.thumbnail));
+                        }
+                        list.push(VaultEntry { id, name: d.name.clone(), mime: d.mime.clone(), date: d.date, size: d.size, width: d.width, height: d.height });
+                        res.added += 1;
+                        // Kept as it goes, so nothing brought in is lost if the app is closed half-way.
+                        save(&key, list.clone()).map_err(|x| ImportError::Io(x.to_string()))?;
+                    }
+                }
+            }
+            Next::End(n) => {
+                res.complete = n == seen;
+                break;
+            }
+            Next::CutOff => break,
+        }
+        next = match r.next() {
+            Ok(n) => n,
+            // A damaged record in the middle: what came before it is kept.
+            Err(_) => break,
+        };
+    }
+    Ok(res)
+}
+
 /// Deletes every file in the vault and its key: what's left on disk can't be decrypted any more.
 pub fn delete_all() {
     let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
@@ -315,6 +399,63 @@ mod tests {
         assert!(video::frame(&video::Src::Vault(r), 128).is_some(), "video from the encrypted file");
         delete_all();
         assert!(entries().is_empty());
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// A vault goes into a password-protected file and comes back from it on an emptied vault.
+    #[test]
+    fn export_and_bring_back() {
+        use crate::media::vaultexport::ImportError;
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        *ENTRIES.lock().unwrap() = None;
+        let tmp = std::env::temp_dir().join(format!("gc-vault-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        unsafe { std::env::set_var("GALLERYCTRL_DATA", tmp.join("data")) };
+        load();
+        let key = keys::get(true).unwrap();
+        let contents: Vec<(&str, Vec<u8>)> = vec![("beach.jpg", b"jpeg bytes of the beach".to_vec()), ("clip.mp4", (0..150_000u32).map(|i| (i % 253) as u8).collect())];
+        let mut list = vec![];
+        for (k, (name, body)) in contents.iter().enumerate() {
+            let id = new_id();
+            vaultformat::write_file(&chunked(&id), &key, |w| w.write_all(body)).unwrap();
+            vaultformat::write_file(&thumb_file(&id), &key, |w| w.write_all(format!("thumb {name}").as_bytes())).unwrap();
+            list.push(VaultEntry { id, name: name.to_string(), mime: if k == 0 { "image/jpeg" } else { "video/mp4" }.into(), date: 1_766_000_000_000 + k as i64, size: body.len() as u64, width: 40, height: 30 });
+        }
+        save(&key, list.clone()).unwrap();
+        let file = tmp.join("copy.gcvault");
+        assert_eq!(export_to(&file, "a long password", &|_, _| {}).unwrap(), 2);
+        assert_eq!(entries().len(), 2, "the vault is left as it is");
+        let raw = std::fs::read(&file).unwrap();
+        assert!(crate::media::meta::find(&raw, b"beach").is_none() && crate::media::meta::find(&raw, b"jpeg bytes").is_none());
+        // Bringing it into the same vault adds nothing twice.
+        let r = import_from(&file, "a long password", &|_| {}).unwrap();
+        assert_eq!((r.added, r.already, r.damaged, r.complete), (0, 2, 0, true));
+        // An emptied vault gets everything back.
+        for e in entries() {
+            let _ = std::fs::remove_file(chunked(&e.id));
+            let _ = std::fs::remove_file(thumb_file(&e.id));
+        }
+        save(&key, vec![]).unwrap();
+        assert_eq!(import_from(&file, "another password", &|_| {}).err(), Some(ImportError::WrongPassword));
+        assert!(entries().is_empty(), "a wrong password changes nothing");
+        let r = import_from(&file, "a long password", &|_| {}).unwrap();
+        assert_eq!((r.added, r.already, r.damaged, r.complete), (2, 0, 0, true));
+        *ENTRIES.lock().unwrap() = None;
+        load();
+        let back = entries();
+        assert_eq!(back.len(), 2);
+        for (e, (old, (name, body))) in back.iter().zip(list.iter().zip(contents.iter())) {
+            assert_eq!((e.name.as_str(), e.mime.as_str(), e.date, e.size, e.width, e.height), (*name, old.mime.as_str(), old.date, old.size, 40, 30));
+            assert_eq!(&reader(e).unwrap().read_all().unwrap(), body);
+            assert_eq!(ChunkedReader::open(&thumb_file(&e.id), &key).unwrap().read_all().unwrap(), format!("thumb {name}").into_bytes());
+        }
+        assert!(!std::fs::read_dir(dir()).unwrap().flatten().any(|f| f.file_name().to_string_lossy().ends_with(".tmp")), "no scratch files left");
+        // A cut-off export gives back what is whole and says so.
+        std::fs::write(&file, &raw[..raw.len() - 30]).unwrap();
+        save(&key, vec![]).unwrap();
+        let r = import_from(&file, "a long password", &|_| {}).unwrap();
+        assert_eq!((r.added, r.complete), (2, false));
         std::fs::remove_dir_all(&tmp).ok();
     }
 
