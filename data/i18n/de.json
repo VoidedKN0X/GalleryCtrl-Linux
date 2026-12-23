@@ -157,7 +157,7 @@
 "One frame back": "Ein Bild zurück",
 "One frame forward": "Ein Bild vor",
 "Only GalleryCtrl's settings go in the file: no PIN, no keys, no vault and no photos.": "Nur die Einstellungen von GalleryCtrl kommen in die Datei: keine PIN, keine Schlüssel, kein Tresor und keine Fotos.",
-"Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours.": "Nur starke Biometrie wie dein Fingerabdruck, geprüft von der sicheren Hardware des Smartphones. Nach einem Neustart und alle 72 Stunden ist die PIN weiterhin nötig.",
+"Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours.": "Dein Fingerabdruck, geprüft vom Smartphone selbst. Die PIN wird nach einem Neustart und alle 72 Stunden weiterhin gebraucht.",
 "Only when the app restarts": "Nur beim Neustart der App",
 "Open the vault": "Tresor öffnen",
 "PHOTOS": "FOTOS",

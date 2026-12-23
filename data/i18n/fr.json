@@ -157,7 +157,7 @@
 "One frame back": "Une image en arrière",
 "One frame forward": "Une image en avant",
 "Only GalleryCtrl's settings go in the file: no PIN, no keys, no vault and no photos.": "Seuls les paramètres de GalleryCtrl vont dans le fichier : ni code, ni clés, ni coffre, ni photos.",
-"Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours.": "Uniquement la biométrie forte, comme votre empreinte, vérifiée par le matériel sécurisé du téléphone. Le code reste demandé après un redémarrage et toutes les 72 heures.",
+"Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours.": "Votre empreinte, vérifiée par le téléphone lui-même. Le code PIN reste nécessaire après un redémarrage et toutes les 72 heures.",
 "Only when the app restarts": "Seulement au redémarrage de l'appli",
 "Open the vault": "Ouvrir le coffre",
 "PHOTOS": "PHOTOS",
