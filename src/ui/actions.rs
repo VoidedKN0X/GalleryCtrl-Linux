@@ -92,19 +92,31 @@ pub fn move_to_vault(win: &Window, items: Vec<MediaItem>) {
         if stored.is_empty() {
             return;
         }
-        let n = stored.len() as i64;
+        // GalleryCtrl may have locked meanwhile: asked once it's open again.
         let w2 = w.clone();
-        confirm(w.widget(), &plural(n, "Remove {n} original from your library?", "Remove {n} originals from your library?", &[]), t("They're encrypted in the vault now. The originals in your library are deleted for good."), t("Delete"), true, move || {
-            let stored = stored.clone();
-            let w3 = w2.clone();
-            rt::spawn_local(async move {
-                let gone = stored.clone();
-                rt::thread(move || stored.iter().for_each(|i| edits::wipe_or_delete(&i.path))).await;
-                crate::media::thumbs::forget(&gone);
-                forget_recent(&gone);
-                library::reload();
-                let _ = w3;
-            });
+        w.open(crate::ui::window::Pending::Do(Rc::new(move || ask_originals(&w2, stored.clone()))));
+    });
+}
+
+/// Asks to delete the originals of [stored], as far as they are (still) in the vault.
+fn ask_originals(w: &Window, stored: Vec<MediaItem>) {
+    let kept = vault::entries();
+    let stored: Vec<MediaItem> = stored.into_iter().filter(|i| kept.iter().any(|e| e.name == i.name && e.size == i.size && e.date == i.date)).collect();
+    if stored.is_empty() {
+        return;
+    }
+    let n = stored.len() as i64;
+    let w2 = w.clone();
+    confirm(w.widget(), &plural(n, "Remove {n} original from your library?", "Remove {n} originals from your library?", &[]), t("They're encrypted in the vault now. The originals in your library are deleted for good."), t("Delete"), true, move || {
+        let stored = stored.clone();
+        let w3 = w2.clone();
+        rt::spawn_local(async move {
+            let gone = stored.clone();
+            rt::thread(move || stored.iter().for_each(|i| edits::wipe_or_delete(&i.path))).await;
+            crate::media::thumbs::forget(&gone);
+            forget_recent(&gone);
+            library::reload();
+            let _ = w3;
         });
     });
 }

@@ -272,5 +272,10 @@
 "{n} similar photo": "{n} photo similaire",
 "{n} similar photos": "{n} photos similaires",
 "{n} year ago": "il y a {n} an",
-"{n} years ago": "il y a {n} ans"
+"{n} years ago": "il y a {n} ans",
+"Delete the vault for good?": "Supprimer le coffre définitivement ?",
+"Every photo and video in the vault is deleted from this phone. Without a copy you made yourself they can't be brought back.": "Toutes les photos et vidéos du coffre seront supprimées de ce téléphone. Sans une copie faite par vos soins, elles ne pourront pas être récupérées.",
+"Delete the vault": "Supprimer le coffre",
+"Deleting…": "Suppression…",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Tout n'a pas pu être supprimé : le verrouillage reste actif. Réessayez."
 }

@@ -272,5 +272,10 @@
 "{n} similar photo": "{n} gelijkaardige foto",
 "{n} similar photos": "{n} gelijkaardige foto's",
 "{n} year ago": "{n} jaar geleden",
-"{n} years ago": "{n} jaar geleden"
+"{n} years ago": "{n} jaar geleden",
+"Delete the vault for good?": "De kluis voorgoed wissen?",
+"Every photo and video in the vault is deleted from this phone. Without a copy you made yourself they can't be brought back.": "Elke foto en video in de kluis wordt van deze telefoon gewist. Zonder een kopie die je zelf maakte, kun je ze niet terughalen.",
+"Delete the vault": "Kluis wissen",
+"Deleting…": "Wissen…",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Niet alles kon gewist worden, dus blijft de app-vergrendeling aan. Probeer opnieuw."
 }

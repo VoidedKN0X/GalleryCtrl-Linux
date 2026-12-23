@@ -272,5 +272,10 @@
 "{n} similar photo": "{n} ähnliches Foto",
 "{n} similar photos": "{n} ähnliche Fotos",
 "{n} year ago": "vor {n} Jahr",
-"{n} years ago": "vor {n} Jahren"
+"{n} years ago": "vor {n} Jahren",
+"Delete the vault for good?": "Tresor endgültig löschen?",
+"Every photo and video in the vault is deleted from this phone. Without a copy you made yourself they can't be brought back.": "Alle Fotos und Videos im Tresor werden von diesem Smartphone gelöscht. Ohne eine selbst angelegte Kopie lassen sie sich nicht zurückholen.",
+"Delete the vault": "Tresor löschen",
+"Deleting…": "Wird gelöscht…",
+"Not everything could be deleted, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, daher bleibt die App-Sperre an. Versuche es noch einmal."
 }

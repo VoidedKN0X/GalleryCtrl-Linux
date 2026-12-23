@@ -12,6 +12,7 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use gtk::prelude::*;
 use gtk::{gdk, glib};
@@ -146,6 +147,9 @@ pub fn add(items: &[MediaItem]) -> Vec<MediaItem> {
     let mut list = entries();
     let mut done = vec![];
     for i in items {
+        if CLOSED.load(Ordering::SeqCst) {
+            return vec![];
+        }
         let id = new_id();
         let ok = vaultformat::write_file(&chunked(&id), &key, |w| {
             let mut f = std::fs::File::open(&i.path)?;
@@ -161,7 +165,7 @@ pub fn add(items: &[MediaItem]) -> Vec<MediaItem> {
         list.push(VaultEntry { id, name: i.name.clone(), mime: i.mime.to_string(), date: i.date, size: i.size, width: i.width, height: i.height });
         done.push(i.clone());
     }
-    if !done.is_empty() && save(&key, list).is_err() {
+    if CLOSED.load(Ordering::SeqCst) || !done.is_empty() && save(&key, list).is_err() {
         return vec![];
     }
     done
@@ -289,6 +293,9 @@ pub fn import_from(src: &std::path::Path, password: &str, progress: &dyn Fn(usiz
     let mut next = r.next()?;
     let key = keys::get(true).ok_or_else(|| ImportError::Io("no key".into()))?;
     let _ = std::fs::create_dir_all(dir());
+    if CLOSED.load(Ordering::SeqCst) {
+        return Err(ImportError::Io("closed".into()));
+    }
     let mut list = entries();
     let mut res = Imported::default();
     let mut seen = 0u64;
@@ -333,17 +340,36 @@ pub fn import_from(src: &std::path::Path, password: &str, progress: &dyn Fn(usiz
     Ok(res)
 }
 
+/// "Forgot PIN?" is emptying the vault: what was still being added stays in the library.
+static CLOSED: AtomicBool = AtomicBool::new(false);
+
+/// After [delete_all]: the vault takes files again.
+pub fn open_again() {
+    CLOSED.store(false, Ordering::SeqCst);
+}
+
 /// Deletes every file in the vault and its key: what's left on disk can't be decrypted any more.
-pub fn delete_all() {
+/// False when a file is still there. Nothing is added until [open_again].
+pub fn delete_all() -> bool {
+    CLOSED.store(true, Ordering::SeqCst);
     let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
     if let Ok(rd) = std::fs::read_dir(dir()) {
         for e in rd.flatten() {
             let _ = std::fs::remove_file(e.path());
         }
     }
+    if let Ok(d) = std::fs::File::open(dir()) {
+        let _ = d.sync_all();
+    }
+    let empty = std::fs::read_dir(dir()).is_ok_and(|mut d| d.next().is_none());
+    if !empty {
+        CLOSED.store(false, Ordering::SeqCst);
+        return false;
+    }
     keys::delete();
     *ENTRIES.lock().unwrap() = Some(vec![]);
     crate::events::send(crate::events::Event::Vault);
+    true
 }
 
 

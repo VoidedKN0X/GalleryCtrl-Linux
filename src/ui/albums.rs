@@ -390,13 +390,13 @@ fn stat_tile(label_text: &str, value: &str, sub: Option<&str>) -> gtk::Box {
     let b = vbox(4);
     b.add_css_class("stat-tile");
     b.set_hexpand(true);
-    // StatTile: the label up to two lines, value and sub line one each, cut short rather than widening
+    // StatTile: the label up to two lines, the value one, the sub line two, cut short rather than widening
     // the tile past half the screen.
     let end = gtk::pango::EllipsizeMode::End;
     b.append(&gtk::Label::builder().label(label_text.to_uppercase()).xalign(0.0).wrap(true).lines(2).ellipsize(end).css_classes(["ctrl-label"]).build());
     b.append(&gtk::Label::builder().label(value).xalign(0.0).ellipsize(end).css_classes(["stat-value"]).build());
     if let Some(s) = sub {
-        b.append(&gtk::Label::builder().label(s).xalign(0.0).ellipsize(end).css_classes(["mono", "dim-label"]).build());
+        b.append(&gtk::Label::builder().label(s).xalign(0.0).wrap(true).lines(2).ellipsize(end).css_classes(["mono", "dim-label"]).build());
     }
     b
 }

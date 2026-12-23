@@ -18,6 +18,8 @@ pub enum Pending {
     Files(Vec<PathBuf>),
     /// The picker: what was asked for, whether several may be picked, and where the answer goes.
     Pick(Vec<String>, bool, Rc<dyn Fn(Option<Vec<PathBuf>>)>),
+    /// A question that waited for the unlock.
+    Do(Rc<dyn Fn()>),
 }
 
 #[derive(Clone)]
@@ -206,6 +208,7 @@ impl Window {
         for p in list {
             match p {
                 Pending::Tab(t) => self.select_tab(t),
+                Pending::Do(f) => f(),
                 Pending::Files(f) => crate::ui::viewer::open_files(self, f),
                 Pending::Pick(types, multiple, done) => {
                     let filter = crate::media::mime::MimeFilter::new(&types);
