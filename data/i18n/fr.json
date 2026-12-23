@@ -23,7 +23,7 @@
 "Asked every time you open the vault, with the app lock's PIN or fingerprint": "Demandé à chaque ouverture du coffre, avec le code ou l'empreinte du verrouillage de l'appli",
 "At least {n} characters": "Au moins {n} caractères",
 "At least {n} digits, different from your phone's PIN.": "Au moins {n} chiffres, différent du code de votre téléphone.",
-"At least {n} digits, different from your phone's PIN. If you forget it, you can reset the app lock and GalleryCtrl's own settings.": "Au moins {n} chiffres, différent du code de votre téléphone. Si vous l'oubliez, vous pouvez réinitialiser le verrouillage et les paramètres propres à GalleryCtrl.",
+"At least {n} digits, different from your phone's PIN. If you forget it, everything in the vault is lost: resetting the app lock deletes the vault.": "Au moins {n} chiffres, différent du code de votre téléphone. En cas d'oubli, tout le contenu du coffre est perdu : réinitialiser le verrouillage efface le coffre.",
 "At least {n} digits, separate from your phone's PIN": "Au moins {n} chiffres, distinct du code de votre téléphone",
 "BEST": "MEILLEURE",
 "BY FILE TYPE": "PAR TYPE DE FICHIER",

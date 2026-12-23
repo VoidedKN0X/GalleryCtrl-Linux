@@ -23,7 +23,7 @@
 "Asked every time you open the vault, with the app lock's PIN or fingerprint": "Elke keer gevraagd als je de kluis opent, met de pincode of vingerafdruk van de app-vergrendeling",
 "At least {n} characters": "Minstens {n} tekens",
 "At least {n} digits, different from your phone's PIN.": "Minstens {n} cijfers, anders dan de pincode van je telefoon.",
-"At least {n} digits, different from your phone's PIN. If you forget it, you can reset the app lock and GalleryCtrl's own settings.": "Minstens {n} cijfers, anders dan de pincode van je telefoon. Als je ze vergeet, kun je de app-vergrendeling en de eigen instellingen van GalleryCtrl resetten.",
+"At least {n} digits, different from your phone's PIN. If you forget it, everything in the vault is lost: resetting the app lock deletes the vault.": "Minstens {n} cijfers, anders dan de pincode van je telefoon. Vergeet je de code, dan is alles in de kluis verloren: het resetten van de app-vergrendeling wist de kluis.",
 "At least {n} digits, separate from your phone's PIN": "Minstens {n} cijfers, los van de pincode van je telefoon",
 "BEST": "BESTE",
 "BY FILE TYPE": "PER BESTANDSTYPE",

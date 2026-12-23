@@ -23,7 +23,7 @@
 "Asked every time you open the vault, with the app lock's PIN or fingerprint": "Wird bei jedem Öffnen des Tresors abgefragt, mit PIN oder Fingerabdruck der App-Sperre",
 "At least {n} characters": "Mindestens {n} Zeichen",
 "At least {n} digits, different from your phone's PIN.": "Mindestens {n} Ziffern, anders als die PIN deines Smartphones.",
-"At least {n} digits, different from your phone's PIN. If you forget it, you can reset the app lock and GalleryCtrl's own settings.": "Mindestens {n} Ziffern, anders als die PIN deines Smartphones. Wenn du sie vergisst, kannst du die App-Sperre und die eigenen Einstellungen von GalleryCtrl zurücksetzen.",
+"At least {n} digits, different from your phone's PIN. If you forget it, everything in the vault is lost: resetting the app lock deletes the vault.": "Mindestens {n} Ziffern, anders als die PIN deines Smartphones. Wenn du sie vergisst, ist alles im Tresor verloren: Das Zurücksetzen der App-Sperre löscht den Tresor.",
 "At least {n} digits, separate from your phone's PIN": "Mindestens {n} Ziffern, getrennt von der PIN deines Smartphones",
 "BEST": "BESTES",
 "BY FILE TYPE": "NACH DATEITYP",
