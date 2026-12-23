@@ -13,15 +13,42 @@
   </developer>
   <description>
     <p>GalleryCtrl is a private, offline gallery for your photos and videos, with an encrypted vault. It shows the photos and videos on your phone where they already are: no cloud, no account, no AI service, and nothing is uploaded or scanned elsewhere.</p>
+    <p xml:lang="nl">GalleryCtrl is een private, offline galerij voor je foto's en video's, met een versleutelde kluis. Het toont de foto's en video's op je telefoon waar ze al staan: geen cloud, geen account, geen AI-dienst, en niets wordt geüpload of elders gescand.</p>
+    <p xml:lang="fr">GalleryCtrl est une galerie privée et hors ligne pour vos photos et vidéos, avec un coffre chiffré. Elle montre les photos et vidéos de votre téléphone là où elles sont : ni cloud, ni compte, ni service d'IA, et rien n'est envoyé ou analysé ailleurs.</p>
+    <p xml:lang="de">GalleryCtrl ist eine private Offline-Galerie für deine Fotos und Videos, mit einem verschlüsselten Tresor. Sie zeigt die Fotos und Videos auf deinem Telefon dort, wo sie schon liegen: keine Cloud, kein Konto, kein KI-Dienst, und nichts wird hochgeladen oder anderswo gescannt.</p>
     <p>It is the Linux port of GalleryCtrl for Android, written natively in Rust with GTK 4 and libadwaita.</p>
+    <p xml:lang="nl">Het is de Linux-versie van GalleryCtrl voor Android, rechtstreeks in Rust geschreven met GTK 4 en libadwaita.</p>
+    <p xml:lang="fr">C'est la version Linux de GalleryCtrl pour Android, écrite nativement en Rust avec GTK 4 et libadwaita.</p>
+    <p xml:lang="de">Es ist die Linux-Version von GalleryCtrl für Android, nativ in Rust mit GTK 4 und libadwaita geschrieben.</p>
     <ul>
       <li>Photos by date, albums by folder, and On this day</li>
+      <li xml:lang="nl">Foto's op datum, albums per map, en Op deze dag</li>
+      <li xml:lang="fr">Photos par date, albums par dossier et Ce jour-là</li>
+      <li xml:lang="de">Fotos nach Datum, Alben nach Ordner und An diesem Tag</li>
       <li>Viewer with zoom, video playback and animated pictures</li>
+      <li xml:lang="nl">Weergave met zoom, video's en bewegende afbeeldingen</li>
+      <li xml:lang="fr">Visionneuse avec zoom, lecture des vidéos et images animées</li>
+      <li xml:lang="de">Betrachter mit Zoom, Videowiedergabe und animierten Bildern</li>
       <li>Move, copy, rename, share and edit</li>
+      <li xml:lang="nl">Verplaatsen, kopiëren, hernoemen, delen en bewerken</li>
+      <li xml:lang="fr">Déplacement, copie, renommage, partage et retouche</li>
+      <li xml:lang="de">Verschieben, Kopieren, Umbenennen, Teilen und Bearbeiten</li>
       <li>Search and a duplicate finder</li>
+      <li xml:lang="nl">Zoeken en dubbele foto's vinden</li>
+      <li xml:lang="fr">Recherche et détection des doublons</li>
+      <li xml:lang="de">Suche und Finden von Duplikaten</li>
       <li>An encrypted vault for private photos</li>
+      <li xml:lang="nl">Een versleutelde kluis voor privéfoto's</li>
+      <li xml:lang="fr">Un coffre chiffré pour les photos privées</li>
+      <li xml:lang="de">Ein verschlüsselter Tresor für private Fotos</li>
       <li>Delete means deleted</li>
+      <li xml:lang="nl">Verwijderen is echt verwijderen</li>
+      <li xml:lang="fr">Supprimer veut dire supprimer</li>
+      <li xml:lang="de">Löschen heißt löschen</li>
       <li>App lock, in English, Dutch, French and German</li>
+      <li xml:lang="nl">App-vergrendeling, in het Engels, Nederlands, Frans en Duits</li>
+      <li xml:lang="fr">Verrouillage de l'app, en anglais, néerlandais, français et allemand</li>
+      <li xml:lang="de">App-Sperre, auf Englisch, Niederländisch, Französisch und Deutsch</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.GalleryCtrl.desktop</launchable>
