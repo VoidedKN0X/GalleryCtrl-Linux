@@ -54,7 +54,9 @@ pub async fn run() -> bool {
     }
     test_kill("erased");
     settings::reset();
-    lock::reset().await;
+    if !lock::reset().await {
+        return false;
+    }
     test_kill("unlocked");
     let _ = std::fs::remove_file(&m);
     sync_dir(&paths::files_dir());

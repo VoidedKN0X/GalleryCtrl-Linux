@@ -9,7 +9,6 @@
 //! - Wrong PINs: after 5 tries a wait of 30 seconds, doubling up to 15 minutes. The wait is measured
 //!   on the monotonic clock and survives restarting the app or the phone.
 
-use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
@@ -45,40 +44,22 @@ fn boot_id() -> String {
     std::fs::read_to_string("/proc/sys/kernel/random/boot_id").unwrap_or_default().trim().to_string()
 }
 
-fn attrs(kind: &str) -> HashMap<&'static str, String> {
-    HashMap::from([("application", crate::APP_ID.to_string()), ("kind", crate::data::keys::kind(kind))])
-}
-
 /// Keyring calls give up after this: a keyring that never answers (or an unlock prompt nobody
 /// sees) must not leave the app waiting for ever.
 const KEYRING_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
 
-async fn kr_get(kind: &str) -> Option<Vec<u8>> {
-    let find = async {
-        let kr = oo7::Keyring::new().await.ok()?;
-        kr.unlock().await.ok();
-        let items = kr.search_items(&attrs(kind)).await.ok()?;
-        Some(items.first()?.secret().await.ok()?.to_vec())
-    };
-    tokio::time::timeout(KEYRING_WAIT, find).await.ok().flatten()
+/// One keyring request (guard.rs's one function). Err: it didn't answer, so nothing is known.
+async fn kr(kind: &str, what: guard::Secret) -> Result<Option<Vec<u8>>, ()> {
+    guard::ask_again();
+    tokio::time::timeout(KEYRING_WAIT, guard::keyring(crate::APP_ID, kind, what)).await.map_err(|_| ())?
 }
 
 async fn kr_put(kind: &str, label: &str, value: Vec<u8>) -> bool {
-    let put = async {
-        let Ok(kr) = oo7::Keyring::new().await else { return false };
-        kr.unlock().await.ok();
-        kr.create_item(label, &attrs(kind), value, true).await.is_ok()
-    };
-    tokio::time::timeout(KEYRING_WAIT, put).await.unwrap_or(false)
+    kr(kind, guard::Secret::Put { label: label.to_string(), value }).await.is_ok()
 }
 
-async fn kr_delete(kind: &str) {
-    let delete = async {
-        if let Ok(kr) = oo7::Keyring::new().await {
-            let _ = kr.delete(&attrs(kind)).await;
-        }
-    };
-    let _ = tokio::time::timeout(KEYRING_WAIT, delete).await;
+async fn kr_delete(kind: &str) -> bool {
+    kr(kind, guard::Secret::Delete).await.is_ok()
 }
 
 fn aes_seal(key: &[u8; 32], plain: &[u8]) -> Vec<u8> {
@@ -199,7 +180,7 @@ async fn sync_mark() {
         if m.on {
             guard::mark_save(crate::APP_ID, &m);
         } else {
-            guard::mark_clear(crate::APP_ID);
+            let _ = guard::mark_clear(crate::APP_ID);
         }
     })
     .await;
@@ -270,7 +251,7 @@ async fn store_pin(pin: &str, key: &[u8; 32]) -> bool {
     rand::thread_rng().fill_bytes(&mut salt);
     let p = pin.to_string();
     // Without the pepper (a keyring that doesn't answer) nothing is stored: the old PIN stays.
-    let Some(mut k) = tokio::task::spawn_blocking(move || guard::pepper(crate::APP_ID, true).map(|pepper| kek(&p, &salt, Some(&pepper)))).await.ok().flatten() else { return false };
+    let Some(mut k) = tokio::task::spawn_blocking(move || guard::pepper(crate::APP_ID, true).ok().flatten().map(|pepper| kek(&p, &salt, Some(&pepper)))).await.ok().flatten() else { return false };
     let wrapped = aes_seal(&k, key);
     guard::wipe(&mut k);
     let file = VaultFile { salt: b64().encode(salt), wrapped: b64().encode(wrapped), pin_len: pin.len(), v: WITH_PEPPER };
@@ -304,21 +285,33 @@ pub async fn change_pin(pin: String) -> bool {
     ok
 }
 
+/// The keyring no longer says that a lock is set. First of all, as that alone would bring the lock
+/// back with no PIN that opens it. False: the keyring didn't answer.
+async fn clear_mark() -> bool {
+    guard::ask_again();
+    tokio::task::spawn_blocking(|| guard::mark_clear(crate::APP_ID)).await.unwrap_or(false)
+}
+
 /// Turns the app lock off (after the PIN was checked).
-pub async fn disable() {
-    kr_delete("vault").await;
-    kr_delete("vault-bio").await;
+/// False: the keyring didn't answer; the lock is still on and nothing changed.
+#[must_use]
+pub async fn disable() -> bool {
+    if !clear_mark().await {
+        return false;
+    }
     let mut p = prefs_load();
     p.app_lock = false;
     p.app_lock_fingerprint = false;
     prefs_save(&p);
+    kr_delete("vault").await;
+    kr_delete("vault-bio").await;
     drop_key();
     LOCKED.store(false, Ordering::SeqCst);
     let _ = tokio::task::spawn_blocking(|| {
-        guard::mark_clear(crate::APP_ID);
         guard::pepper_clear(crate::APP_ID);
     })
     .await;
+    true
 }
 
 /// The key leaves memory, overwritten first.
@@ -335,6 +328,10 @@ pub enum PinResult {
     Ok,
     Wrong,
     LockedOut,
+    /// The keyring didn't answer, so the PIN couldn't be checked. Not counted.
+    NoKeyring,
+    /// What the PIN is checked with is gone from the keyring. The PIN isn't wrong; not counted.
+    KeyGone,
 }
 
 /// One PIN check at a time: a second try (say, Enter on a keyboard while the first is still being
@@ -347,40 +344,28 @@ pub async fn unlock_with_pin(pin: String) -> PinResult {
     if lockout_remaining() > 0 {
         return PinResult::LockedOut;
     }
+    let file = match kr("vault", guard::Secret::Get).await {
+        Ok(Some(b)) => serde_json::from_slice::<VaultFile>(&b).ok(),
+        Ok(None) => None,
+        Err(()) => return PinResult::NoKeyring,
+    };
+    let Some((file, salt, wrapped)) = file.and_then(|f| Some((b64().decode(&f.salt).ok()?, b64().decode(&f.wrapped).ok()?)).map(|(s, w)| (f, s, w))) else { return PinResult::KeyGone };
+    let peppered = file.v >= WITH_PEPPER;
+    let pepper = if peppered {
+        match tokio::task::spawn_blocking(|| guard::pepper(crate::APP_ID, false)).await.unwrap_or(Err(())) {
+            Ok(Some(p)) => Some(p),
+            Ok(None) => return PinResult::KeyGone,
+            Err(()) => return PinResult::NoKeyring,
+        }
+    } else {
+        None
+    };
     let mut st = load_state();
     st.failed += 1;
     let fails = st.failed;
     save_state(&st);
-    let t0 = std::time::Instant::now();
-    let dbg = crate::test_env_os("GALLERYCTRL_DEBUG").is_some();
-    let Some(file) = kr_get("vault").await.and_then(|b| serde_json::from_slice::<VaultFile>(&b).ok()) else { return PinResult::Wrong };
-    if dbg {
-        eprintln!("vault read in {:?}", t0.elapsed());
-    }
-    let (Ok(salt), Ok(wrapped)) = (b64().decode(&file.salt), b64().decode(&file.wrapped)) else { return PinResult::Wrong };
-    let peppered = file.v >= WITH_PEPPER;
     let pin2 = pin.clone();
-    let k = tokio::task::spawn_blocking(move || {
-        if peppered {
-            // A PIN stored with the pepper can't be checked without it (the keyring didn't answer).
-            guard::pepper(crate::APP_ID, false).map(|p| kek(&pin2, &salt, Some(&p)))
-        } else {
-            Some(kek(&pin2, &salt, None))
-        }
-    })
-    .await
-    .ok()
-    .flatten();
-    let Some(mut k) = k else {
-        // Not a wrong PIN: this try doesn't count.
-        let mut st = load_state();
-        st.failed = st.failed.saturating_sub(1);
-        save_state(&st);
-        return PinResult::Wrong;
-    };
-    if dbg {
-        eprintln!("key derived after {:?}", t0.elapsed());
-    }
+    let Ok(mut k) = tokio::task::spawn_blocking(move || kek(&pin2, &salt, pepper.as_ref())).await else { return PinResult::Wrong };
     match aes_open(&k, &wrapped).and_then(|v| <[u8; 32]>::try_from(v.as_slice()).ok()) {
         Some(key) => {
             guard::wipe(&mut k);
@@ -472,28 +457,33 @@ pub async fn unlock_with_fingerprint() -> bool {
     if pin_required() || lockout_remaining() > 0 {
         return false;
     }
-    let Some(v) = kr_get("vault-bio").await else { return false };
+    let Ok(Some(v)) = kr("vault-bio", guard::Secret::Get).await else { return false };
     let Ok(key) = <[u8; 32]>::try_from(v.as_slice()) else { return false };
     *KEY.lock().unwrap() = Some(key);
     true
 }
 
 /// "Forgot PIN?": the vault and its copies go (the history, values and settings are removed by the caller).
-pub async fn reset() {
-    kr_delete("vault").await;
-    kr_delete("vault-bio").await;
+/// False: the keyring didn't answer; the lock is still on and nothing changed.
+#[must_use]
+pub async fn reset() -> bool {
+    if !clear_mark().await {
+        return false;
+    }
     drop_key();
     let _ = std::fs::remove_file(state_path());
     let mut p = prefs_load();
     p.app_lock = false;
     p.app_lock_fingerprint = false;
     prefs_save(&p);
+    kr_delete("vault").await;
+    kr_delete("vault-bio").await;
     LOCKED.store(false, Ordering::SeqCst);
     let _ = tokio::task::spawn_blocking(|| {
-        guard::mark_clear(crate::APP_ID);
         guard::pepper_clear(crate::APP_ID);
     })
     .await;
+    true
 }
 
 // ---------- Locking and unlocking the app ----------
