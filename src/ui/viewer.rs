@@ -135,7 +135,7 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
     let share = mk("send-to-symbolic", t("Share"));
     let fav_button = mk("emblem-favorite-symbolic", t("Favourite"));
     let edit = mk("document-edit-symbolic", t("Edit"));
-    let info = mk("dialog-information-symbolic", t("Info"));
+    let info = mk("help-about-symbolic", t("Info"));
     let delete = mk("user-trash-symbolic", t("Delete"));
     overlay.add_overlay(&bottom);
     let stop_hint = gtk::Label::builder().label(t("TAP TO STOP")).css_classes(["ctrl-label", "on-dark"]).valign(gtk::Align::End).margin_bottom(24).visible(false).build();
@@ -468,8 +468,10 @@ impl Viewer {
         self.subtitle.set_label(&item.album);
         self.slide_button.set_visible(!item.is_video());
         if item.favorite {
+            self.fav_button.set_icon_name("emblem-favorite-symbolic");
             self.fav_button.add_css_class("accent-icon");
         } else {
+            self.fav_button.set_icon_name("galleryctrl-heart-symbolic");
             self.fav_button.remove_css_class("accent-icon");
         }
         self.page.set_title(&item.name);

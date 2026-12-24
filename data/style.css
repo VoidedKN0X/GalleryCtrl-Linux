@@ -95,7 +95,7 @@ headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
 .tile.selected { margin: 7px; border-radius: 12px; }
 .tile.selected picture { border-radius: 12px; }
 .tile-badge { color: #FFFFFF; font-size: 8.25pt; -gtk-icon-shadow: 0 1px 2px rgba(0,0,0,0.6); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
-.tile-check { color: var(--accent-bg-color); background: #FFFFFF; border-radius: 999px; padding: 2px; }
+.tile-check { color: var(--accent-fg-color); background: var(--accent-bg-color); border-radius: 999px; padding: 2px; }
 .day-heading { font-weight: 600; font-size: 11.25pt; margin: 18px 20px 8px 20px; }
 /* SelectionBar: the surface tone, 22 corners, no edge. */
 .selection-bar { background: var(--card-bg-color); border: none; border-radius: 22px; padding: 6px 8px; }

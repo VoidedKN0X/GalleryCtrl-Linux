@@ -6,6 +6,7 @@ pub mod blurbar;
 pub mod frametest;
 pub mod grid;
 pub mod home;
+pub mod cover;
 pub mod lock;
 pub mod pager;
 pub mod photos;

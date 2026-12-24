@@ -308,20 +308,28 @@ impl Inner {
     }
 
     fn set_selection(&self, s: HashSet<u64>) {
-        let changed = *self.selected.borrow() != s;
+        let changed: HashSet<u64> = self.selected.borrow().symmetric_difference(&s).copied().collect();
         *self.selected.borrow_mut() = s;
         let n = self.selected.borrow().len();
         if matches!(self.mode, Mode::Library) {
             self.bar.set_visible(n > 0);
             self.bar_label.set_label(&plural(n as i64, "{n} selected", "{n} selected", &[]));
         }
-        if changed {
-            let len = self.store.n_items();
-            self.store.items_changed(0, len, len);
+        if !changed.is_empty() {
+            self.redraw(&changed);
         }
         for f in self.on_selection.borrow().iter() {
             f(n);
         }
+    }
+
+    /// Fills the rows with these photos again. New objects: a list keeps the row of an object it already shows.
+    fn redraw(&self, ids: &HashSet<u64>) {
+        let (rows, order) = (self.rows.borrow().clone(), self.order.borrow().clone());
+        let hit = |r: &Row| matches!(r, Row::Cells(start, len) if order[*start..start + len].iter().any(|i| ids.contains(&i.id)));
+        let (Some(a), Some(b)) = (rows.iter().position(hit), rows.iter().rposition(hit)) else { return };
+        let objs: Vec<glib::BoxedAnyObject> = rows[a..=b].iter().cloned().map(glib::BoxedAnyObject::new).collect();
+        self.store.splice(a as u32, objs.len() as u32, &objs);
     }
 
     fn rebuild(&self) {

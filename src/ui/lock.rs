@@ -213,14 +213,11 @@ fn refused(r: PinResult) -> &'static str {
 
 /// The lock screen over the whole window, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
-    let page_cell: Rc<RefCell<Option<adw::NavigationPage>>> = Rc::new(RefCell::new(None));
     let done = {
-        let (w, pc) = (win.clone(), page_cell.clone());
+        let w = win.clone();
         Rc::new(move || {
             lock::unlocked();
-            if let Some(p) = pc.borrow().as_ref() {
-                close_page(w.nav(), p);
-            }
+            crate::ui::cover::hide(w.widget());
             w.unlocked();
         })
     };
@@ -277,9 +274,7 @@ pub fn lock_screen(win: &Window) {
     if lock::lockout_remaining() > 0 {
         lockout_ticker(&p);
     }
-    let page = adw::NavigationPage::builder().title(t("Locked")).tag("lock").child(&scrolled(&p.root)).can_pop(false).build();
-    page_cell.replace(Some(page.clone()));
-    win.nav().push(&page);
+    crate::ui::cover::show(win.widget(), &scrolled(&p.root));
     p.root.grab_focus();
     if let Some(fp) = fingerprint {
         glib::idle_add_local_once(move || fp());
@@ -291,10 +286,10 @@ pub fn lock_screen(win: &Window) {
 /// lock turned off after that ([crate::data::reset]). Asked twice. The photo library isn't touched.
 fn forgot(win: &Window, pad: &Rc<Pad>) {
     let (w, pad) = (win.clone(), pad.clone());
-    confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. GalleryCtrl will delete everything in the vault (it's what the lock protects), reset its settings and turn the app lock off. Your photo library itself isn't touched."), t("Reset the app lock"), true, move || {
+    crate::ui::cover::own(|| confirm(win.widget(), t("Forgot your PIN?"), t("The PIN can't be recovered. GalleryCtrl will delete everything in the vault (it's what the lock protects), reset its settings and turn the app lock off. Your photo library itself isn't touched."), t("Reset the app lock"), true, move || {
         let (w2, pad) = (w.clone(), pad.clone());
-        confirm(w.widget(), t("Delete the vault for good?"), t("Every photo and video in the vault is deleted from this phone. Without a copy you made yourself they can't be brought back."), t("Delete the vault"), true, move || erase(&w2, &pad));
-    });
+        crate::ui::cover::own(|| confirm(w.widget(), t("Delete the vault for good?"), t("Every photo and video in the vault is deleted from this phone. Without a copy you made yourself they can't be brought back."), t("Delete the vault"), true, move || erase(&w2, &pad)));
+    }));
 }
 
 fn erase(win: &Window, pad: &Rc<Pad>) {
@@ -312,6 +307,7 @@ fn erase(win: &Window, pad: &Rc<Pad>) {
         crate::theme::apply(&s.theme);
         crate::theme::set_options(s.wallpaper_colour, s.reduce_transparency);
         lock::unlocked();
+        crate::ui::cover::hide(w2.widget());
         crate::events::emit(crate::events::Event::Settings);
         crate::media::library::reload();
         w2.show_main();

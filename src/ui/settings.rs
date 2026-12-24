@@ -103,8 +103,11 @@ fn build(win: &Window, col: &gtk::Box) {
     g.add(&switch_row(t("On this day"), Some(t("Photos and videos from this date in earlier years, at the top of Photos")), Some("document-open-recent-symbolic"), s.on_this_day, |on| set(|s| s.on_this_day = on)));
     g.add(&choice(win, t("Slideshow speed"), "x-office-presentation-symbolic", SLIDES.iter().map(|x| (*x, slide_label(*x).to_string())).collect(), s.slide_seconds, |v| set(|s| s.slide_seconds = v)));
     let w = win.clone();
-    let hidden = nav_row(t("Hidden folders"), Some(t("Folders left out of the grids; tap to show one again")), Some("view-conceal-symbolic"), move || hidden_sheet(&w));
+    let hidden = row(t("Hidden folders"), Some(t("Folders left out of the grids; tap to show one again")), Some("view-conceal-symbolic"));
+    hidden.set_activatable(true);
+    hidden.connect_activated(move |_| hidden_sheet(&w));
     hidden.add_suffix(&gtk::Label::builder().label(s.hidden_albums.len().to_string()).css_classes(["mono", "dim-label"]).build());
+    hidden.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
     g.add(&hidden);
     let w = win.clone();
     g.add(&nav_row(t("Library folders"), Some(t("Where GalleryCtrl finds your photos and videos: Pictures, Videos and any folder you add")), Some("folder-pictures-symbolic"), move || folders_sheet(&w)));
