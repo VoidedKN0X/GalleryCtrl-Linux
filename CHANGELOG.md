@@ -4,6 +4,10 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-25)
+
+Photos in the vault that were still on the phone but no longer shown come back. When 1.0.11 couldn't open the vault's list, it set that list aside and started a new one: the photos of the old list stayed in the vault, but you didn't see them. They are in the list again; a photo gets a made-up name when the old list can't be opened. The old list itself stays where it is. A settings file, favourites or lock record that is there but can't be opened is kept under another name and you are told once; it no longer counts as empty. When a delete from the vault fails, the photo stays and GalleryCtrl says so. When not everything could be deleted after "Forgot PIN?", the app lock stays on and says so. When the vault's key isn't in the keyring, the vault page says that nothing was deleted and what you can do. Seen on a Fairphone 6 with made-up photos: the photos coming back, deleting and restoring one of them, "Forgot PIN?" with a keyring that doesn't answer, and the page about the missing key (the key was taken out of a test keyring). A delete that is cut off or fails was only tried in automatic tests.
+
 ## v1.0.11 (2026-12-23)
 
 The app lock's settings now say correctly that your phone checks the fingerprint.
