@@ -53,8 +53,7 @@ pub async fn run() -> bool {
         return false;
     }
     test_kill("erased");
-    settings::reset();
-    if !lock::reset().await {
+    if !settings::reset() || !lock::reset().await {
         return false;
     }
     crate::intact::forget(&paths::files_dir());

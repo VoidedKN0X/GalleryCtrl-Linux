@@ -12,6 +12,7 @@ use gst::prelude::*;
 use gtk::glib;
 
 use crate::i18n::t;
+use crate::media::hand::Hand;
 use crate::media::video::{self, Src};
 use crate::ui::util;
 use crate::ui::widgets::*;
@@ -29,6 +30,9 @@ pub struct Player {
 
 struct Inner {
     pipeline: Option<gst::Element>,
+    /// What the player is told goes through this: a sound service that hangs may not hold the window. It stops when
+    /// this goes.
+    hand: Option<Hand>,
     play: gtk::Button,
     seek: gtk::Scale,
     time: gtk::Label,
@@ -40,14 +44,6 @@ struct Inner {
     alive: Cell<bool>,
     tick: RefCell<Option<glib::SourceId>>,
     bus: RefCell<Option<gst::bus::BusWatchGuard>>,
-}
-
-impl Drop for Inner {
-    fn drop(&mut self) {
-        if let Some(p) = &self.pipeline {
-            let _ = p.set_state(gst::State::Null);
-        }
-    }
 }
 
 impl Player {
@@ -99,7 +95,8 @@ impl Player {
         row.append(&fwd);
         root.append(&row);
         let frame_ms = fps.filter(|f| (1.0..=480.0).contains(f)).map(|f| (1000.0 / f) as u64).unwrap_or(33).max(1);
-        let inner = Rc::new(Inner { pipeline, play, seek, time, speed: Cell::new(1.0), speed_button, frame_ms: Cell::new(frame_ms), seeking: Cell::new(false), ended: Cell::new(false), alive: Cell::new(true), tick: RefCell::new(None), bus: RefCell::new(None) });
+        let hand = pipeline.as_ref().and_then(Hand::new);
+        let inner = Rc::new(Inner { pipeline, hand, play, seek, time, speed: Cell::new(1.0), speed_button, frame_ms: Cell::new(frame_ms), seeking: Cell::new(false), ended: Cell::new(false), alive: Cell::new(true), tick: RefCell::new(None), bus: RefCell::new(None) });
         if inner.pipeline.is_none() {
             for w in [inner.play.clone().upcast::<gtk::Widget>(), back.clone().upcast(), fwd.clone().upcast(), inner.speed_button.clone().upcast()] {
                 w.set_sensitive(false);
@@ -147,8 +144,8 @@ impl Player {
                 match msg.view() {
                     gst::MessageView::Eos(_) => {
                         me.ended.set(true);
-                        if let Some(p) = &me.pipeline {
-                            let _ = p.set_state(gst::State::Paused);
+                        if let Some(p) = &me.hand {
+                            p.set_state(gst::State::Paused);
                         }
                         me.play.set_icon_name("media-playback-start-symbolic");
                     }
@@ -176,12 +173,12 @@ impl Player {
     }
 
     pub fn set_active(&self, on: bool) {
-        let Some(p) = &self.inner.pipeline else { return };
+        let Some(p) = &self.inner.hand else { return };
         if on {
-            let _ = p.set_state(gst::State::Playing);
+            p.set_state(gst::State::Playing);
             self.inner.play.set_icon_name("media-playback-pause-symbolic");
         } else {
-            let _ = p.set_state(gst::State::Paused);
+            p.set_state(gst::State::Paused);
             self.inner.play.set_icon_name("media-playback-start-symbolic");
         }
     }
@@ -192,8 +189,8 @@ impl Player {
             id.remove();
         }
         self.inner.bus.replace(None);
-        if let Some(p) = &self.inner.pipeline {
-            let _ = p.set_state(gst::State::Null);
+        if let Some(p) = &self.inner.hand {
+            p.set_state(gst::State::Null);
         }
     }
 }
@@ -204,31 +201,35 @@ impl Inner {
     }
 
     fn toggle(&self) {
-        let Some(p) = &self.pipeline else { return };
+        let Some(p) = &self.hand else { return };
         if self.playing() {
-            let _ = p.set_state(gst::State::Paused);
+            p.set_state(gst::State::Paused);
             self.play.set_icon_name("media-playback-start-symbolic");
         } else {
             if self.ended.replace(false) {
                 self.seek_ms(0, false);
             }
-            let _ = p.set_state(gst::State::Playing);
+            p.set_state(gst::State::Playing);
             self.play.set_icon_name("media-playback-pause-symbolic");
         }
     }
 
     fn position_ms(&self) -> Option<u64> {
-        self.pipeline.as_ref()?.query_position::<gst::ClockTime>().map(|c| c.mseconds())
+        self.hand.as_ref()?.place.position(false).map(|ms| ms as u64)
+    }
+
+    /// The same, with the time since that was last heard.
+    fn position_now(&self) -> Option<u64> {
+        self.hand.as_ref()?.place.position(self.playing()).map(|ms| ms as u64)
     }
 
     fn duration_ms(&self) -> Option<u64> {
-        self.pipeline.as_ref()?.query_duration::<gst::ClockTime>().map(|c| c.mseconds())
+        self.hand.as_ref()?.place.duration().map(|ms| ms as u64)
     }
 
     fn seek_ms(&self, ms: u64, accurate: bool) {
-        let Some(p) = &self.pipeline else { return };
-        let flags = gst::SeekFlags::FLUSH | if accurate { gst::SeekFlags::ACCURATE } else { gst::SeekFlags::KEY_UNIT };
-        let _ = p.seek(self.speed.get(), flags, gst::SeekType::Set, gst::ClockTime::from_mseconds(ms), gst::SeekType::None, gst::ClockTime::NONE);
+        let Some(p) = &self.hand else { return };
+        p.seek_with(ms as i64, self.speed.get(), if accurate { gst::SeekFlags::ACCURATE } else { gst::SeekFlags::KEY_UNIT });
     }
 
     fn seek_to_fraction(&self, f: f64) {
@@ -242,18 +243,19 @@ impl Inner {
         self.speed.set(s);
         self.speed_button.set_label(&speed_label(s));
         // A paused video stays paused and plays at this speed when started.
-        if let Some(pos) = self.position_ms() {
+        if let Some(pos) = self.position_now() {
             self.seek_ms(pos, true);
         }
     }
 
     fn step(&self, frames: i64) {
-        let Some(p) = &self.pipeline else { return };
+        let Some(p) = &self.hand else { return };
+        let at = self.position_now();
         if self.playing() {
-            let _ = p.set_state(gst::State::Paused);
+            p.set_state(gst::State::Paused);
             self.play.set_icon_name("media-playback-start-symbolic");
         }
-        let (Some(pos), d) = (self.position_ms(), self.duration_ms().unwrap_or(u64::MAX)) else { return };
+        let (Some(pos), d) = (at, self.duration_ms().unwrap_or(u64::MAX)) else { return };
         let to = (pos as i64 + frames * self.frame_ms.get() as i64).clamp(0, d as i64) as u64;
         self.seek_ms(to, true);
     }

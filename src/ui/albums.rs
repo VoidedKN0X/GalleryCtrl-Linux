@@ -114,8 +114,8 @@ fn album_card(win: &Window, a: &Album, pinned: bool) -> gtk::Widget {
     let lp = gtk::GestureLongPress::new();
     let (w, a2) = (win.clone(), a.clone());
     lp.connect_pressed(move |g, _, _| {
+        crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
         g.set_state(gtk::EventSequenceState::Claimed);
-        crate::app::haptic("button-pressed");
         album_menu(&w, &a2, pinned);
     });
     b.add_controller(lp);

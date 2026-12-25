@@ -5,6 +5,7 @@
 mod app;
 mod data;
 mod events;
+mod haptic;
 mod i18n;
 mod intact;
 mod media;
@@ -20,6 +21,10 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 
 pub const APP_ID: &str = "com.vknxworks.GalleryCtrl";
+
+pub fn app_id() -> &'static str {
+    APP_ID
+}
 
 const HELP: &str = "Usage: galleryctrl [FILE...] [--albums] [--pick [--multiple] [--type TYPE]...]
 

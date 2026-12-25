@@ -107,12 +107,19 @@ pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
     s
 }
 
-/// Back to the defaults ("Forgot PIN?").
-pub fn reset() {
-    update(|s| *s = Settings::default());
-    if let Some(d) = path().parent() {
-        crate::intact::forget(d);
+/// Back to the defaults ("Forgot PIN?"). False: the old ones are still there.
+pub fn reset() -> bool {
+    if !erase(&path()) {
+        return false;
     }
+    *CACHE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Settings::default());
+    true
+}
+
+/// [file] and what was set aside of it are off the disk. False: something is still there.
+fn erase(file: &std::path::Path) -> bool {
+    let gone = std::fs::remove_file(file).is_ok() || file.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    gone && file.parent().is_none_or(crate::intact::forget)
 }
 
 pub fn lock_name(seconds: i64) -> &'static str {
@@ -121,4 +128,31 @@ pub fn lock_name(seconds: i64) -> &'static str {
 
 pub fn lock_from_name(n: &str) -> Option<i64> {
     LOCK_NAMES.iter().position(|x| *x == n).map(|i| LOCK_TIMEOUTS[i])
+}
+
+#[cfg(test)]
+mod reset_tests {
+    use super::*;
+
+    #[test]
+    fn settings_that_cannot_be_deleted_are_told() {
+        // (Root may do everything: this thread becomes a user without rights.)
+        if unsafe { libc::geteuid() } == 0 {
+            unsafe { libc::syscall(libc::SYS_setfsuid, 65534) };
+        }
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("reset-gallery-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("settings.json");
+        std::fs::write(&f, "{}").unwrap();
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o500)).unwrap();
+        assert!(std::fs::write(d.join("x"), "x").is_err(), "the folder can be written, so this proves nothing");
+        assert!(!erase(&f));
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(erase(&f) && !f.exists());
+        // Nothing there is fine too.
+        assert!(erase(&f));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }

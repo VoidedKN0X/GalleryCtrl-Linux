@@ -331,7 +331,7 @@ impl Viewer {
         let egg = self.egg.clone();
         egg.remove_css_class("pop");
         egg.set_visible(true);
-        crate::app::haptic("button-pressed");
+        crate::app::haptic(crate::haptic::FIRM);
         glib::idle_add_local_once({
             let egg = egg.clone();
             move || egg.add_css_class("pop")

@@ -2,10 +2,12 @@
 pub mod decode;
 pub mod duplicates;
 pub mod edits;
+pub mod hand;
 pub mod library;
 pub mod meta;
 pub mod mime;
 pub mod onthisday;
+pub mod place;
 pub mod raw;
 pub mod storage;
 pub mod thumbs;

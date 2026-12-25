@@ -496,7 +496,7 @@ impl Inner {
         if let Mode::Pick { multiple: false, .. } = self.mode {
             return;
         }
-        crate::app::haptic("button-pressed");
+        crate::app::haptic(crate::haptic::FIRM);
         let adding = !self.selected.borrow().contains(&id);
         self.drag_adding.set(adding);
         *self.drag_base.borrow_mut() = self.selected.borrow().clone();
