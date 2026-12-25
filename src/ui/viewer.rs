@@ -252,7 +252,7 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
     });
     // Leaving the viewer stops its videos and animations.
     let vw = Rc::downgrade(&v);
-    page.connect_hidden(move |_| {
+    let stop = move || {
         if let Some(v) = vw.upgrade() {
             for p in v.pages.borrow().values() {
                 p.playing.set(false);
@@ -262,15 +262,40 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
             }
             v.pages.borrow_mut().clear();
         }
-    });
+    };
     let vw = Rc::downgrade(&v);
-    page.connect_shown(move |_| {
+    let again = move || {
         if let Some(v) = vw.upgrade() {
             if v.pages.borrow().is_empty() {
                 v.show();
             }
         }
-    });
+    };
+    page.connect_hidden(move |_| stop());
+    page.connect_shown(move |_| again());
+    // Behind the lock or another app they pause, and go on from there after that.
+    let (vw, vw2, played) = (Rc::downgrade(&v), Rc::downgrade(&v), Rc::new(Cell::new(false)));
+    let played2 = played.clone();
+    crate::ui::covered::watch(
+        &page,
+        move || {
+            let Some(v) = vw.upgrade() else { return };
+            for p in v.pages.borrow().values() {
+                if p.playing.replace(false) {
+                    played.set(true);
+                }
+                if let Some(pl) = p.player.borrow().as_ref().filter(|pl| pl.playing()) {
+                    played.set(true);
+                    pl.set_active(false);
+                }
+            }
+        },
+        move || {
+            if let Some(v) = vw2.upgrade().filter(|_| played2.take()) {
+                v.show();
+            }
+        },
+    );
     // Keyboard: arrows page, Escape goes back.
     let keys = gtk::EventControllerKey::new();
     let vw = Rc::downgrade(&v);

@@ -171,6 +171,10 @@ impl Player {
         Player { root, inner }
     }
 
+    pub fn playing(&self) -> bool {
+        self.inner.playing()
+    }
+
     pub fn set_active(&self, on: bool) {
         let Some(p) = &self.inner.pipeline else { return };
         if on {

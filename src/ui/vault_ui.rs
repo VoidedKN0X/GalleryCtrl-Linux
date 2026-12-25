@@ -231,6 +231,22 @@ fn viewer(win: &Window, e: VaultEntry) {
     }
     overlay.add_overlay(&bar);
     let page = adw::NavigationPage::builder().title(&e.name).tag("vault-item").child(&overlay).build();
+    let (p2, p3, played) = (player.clone(), player.clone(), Rc::new(Cell::new(false)));
+    let played2 = played.clone();
+    crate::ui::covered::watch(
+        &page,
+        move || {
+            if let Some(p) = p2.borrow().as_ref().filter(|p| p.playing()) {
+                played.set(true);
+                p.set_active(false);
+            }
+        },
+        move || {
+            if let Some(p) = p3.borrow().as_ref().filter(|_| played2.take()) {
+                p.set_active(true);
+            }
+        },
+    );
     page.connect_hidden(move |_| {
         playing.set(false);
         if let Some(p) = player.borrow_mut().take() {
