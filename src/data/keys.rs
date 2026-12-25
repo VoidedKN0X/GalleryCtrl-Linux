@@ -15,6 +15,20 @@ static KEY: Mutex<Option<[u8; 32]>> = Mutex::new(None);
 /// One look-up (and at most one new key) at a time.
 static GETTING: Mutex<()> = Mutex::new(());
 
+/// The keyring answered, and has no vault key.
+static NONE_THERE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The keyring was asked last without making a key, and it answered that it has none.
+pub fn none_there() -> bool {
+    NONE_THERE.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// This test's keyring has no key (until one is made).
+    pub static NO_KEY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// Keyring items of test runs (GALLERYCTRL_TEST_KEYS) are kept apart from the real ones.
 pub fn kind(k: &str) -> String {
     if crate::test_env_os("GALLERYCTRL_TEST_KEYS").is_some() || crate::test_mode() { format!("{k}-test") } else { k.to_string() }
@@ -70,15 +84,20 @@ async fn store_now(key: [u8; 32]) -> bool {
 /// The vault key; with [create], one is made when the keyring has none. Call off the main thread.
 pub fn get(create: bool) -> Option<[u8; 32]> {
     // Unit tests never touch the keyring.
+    #[cfg(test)]
     if cfg!(test) {
-        let _ = create;
-        return Some([9u8; 32]);
+        if create {
+            NO_KEY.set(false);
+        }
+        return (!NO_KEY.get()).then_some([9u8; 32]);
     }
     let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(k) = *KEY.lock().unwrap() {
         return Some(k);
     }
-    let key = match block(fetch()) {
+    let found = block(fetch());
+    NONE_THERE.store(matches!(found, Found::None), std::sync::atomic::Ordering::SeqCst);
+    let key = match found {
         Found::Key(k) => Some(k),
         Found::None if create => {
             let mut k = [0u8; 32];

@@ -33,6 +33,11 @@ fn bad(msg: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, msg.to_string())
 }
 
+/// A file that ends too soon is damaged ([io::ErrorKind::InvalidData]); one that can't be read now isn't.
+fn cut_off(e: io::Error) -> io::Error {
+    if e.kind() == io::ErrorKind::UnexpectedEof { bad("cut off") } else { e }
+}
+
 /// Wraps and unwraps a file's own key with the vault key: [iv length][iv][AES-GCM(key) + tag], as
 /// Android's Keystore wrapper writes it.
 pub fn wrap(master: &[u8; 32], key: &[u8]) -> Vec<u8> {
@@ -201,7 +206,7 @@ impl ChunkedReader {
     pub fn open(path: &Path, master: &[u8; 32]) -> io::Result<Self> {
         let mut file = File::open(path)?;
         let mut fixed = [0u8; 8];
-        file.read_exact(&mut fixed).map_err(|_| bad("cut off"))?;
+        file.read_exact(&mut fixed).map_err(cut_off)?;
         if &fixed[..4] != MAGIC || fixed[4] != VERSION {
             return Err(bad("not a vault file"));
         }
@@ -214,9 +219,9 @@ impl ChunkedReader {
             return Err(bad("bad key length"));
         }
         let mut wrapped = vec![0u8; wl];
-        file.read_exact(&mut wrapped).map_err(|_| bad("cut off"))?;
+        file.read_exact(&mut wrapped).map_err(cut_off)?;
         let mut prefix = vec![0u8; PREFIX];
-        file.read_exact(&mut prefix).map_err(|_| bad("cut off"))?;
+        file.read_exact(&mut prefix).map_err(cut_off)?;
         let header = header(&wrapped, &prefix, log2);
         let chunk = 1usize << log2;
         let body = file.metadata()?.len().saturating_sub(header.len() as u64);
@@ -249,7 +254,7 @@ impl ChunkedReader {
         let plain = if last { self.last_plain } else { self.chunk };
         let mut sealed = vec![0u8; plain + TAG];
         self.file.seek(SeekFrom::Start(self.header.len() as u64 + index * (self.chunk + TAG) as u64))?;
-        self.file.read_exact(&mut sealed).map_err(|_| bad("cut off"))?;
+        self.file.read_exact(&mut sealed).map_err(cut_off)?;
         let tag = sealed.split_off(plain);
         let n = nonce(&self.prefix, index, last);
         self.cipher

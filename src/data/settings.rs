@@ -68,7 +68,7 @@ impl Default for Settings {
 
 static CACHE: Mutex<Option<Settings>> = Mutex::new(None);
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     paths::config_dir().join("settings.json")
 }
 
@@ -90,7 +90,7 @@ pub fn load() -> Settings {
     if let Some(s) = c.as_ref() {
         return s.clone();
     }
-    let s: Settings = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let s: Settings = crate::intact::load(&path());
     let s = clean(s);
     *c = Some(s.clone());
     s
@@ -103,13 +103,16 @@ pub fn update(f: impl FnOnce(&mut Settings)) -> Settings {
     f(&mut s);
     let s = clean(s);
     *CACHE.lock().unwrap() = Some(s.clone());
-    let _ = paths::write_atomic(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
+    let _ = crate::intact::write(&path(), &serde_json::to_vec_pretty(&s).unwrap_or_default());
     s
 }
 
 /// Back to the defaults ("Forgot PIN?").
 pub fn reset() {
     update(|s| *s = Settings::default());
+    if let Some(d) = path().parent() {
+        crate::intact::forget(d);
+    }
 }
 
 pub fn lock_name(seconds: i64) -> &'static str {

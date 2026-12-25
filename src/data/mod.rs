@@ -6,6 +6,8 @@ pub mod favourites;
 pub mod keys;
 pub mod guard;
 pub mod lock;
+pub mod lockstate;
+pub(crate) use crate::intact;
 pub mod paths;
 pub mod reset;
 pub mod settings;

@@ -57,6 +57,7 @@ pub async fn run() -> bool {
     if !lock::reset().await {
         return false;
     }
+    crate::intact::forget(&paths::files_dir());
     test_kill("unlocked");
     let _ = std::fs::remove_file(&m);
     sync_dir(&paths::files_dir());

@@ -86,7 +86,9 @@ pub fn move_to_vault(win: &Window, items: Vec<MediaItem>) {
         let wanted = items.len();
         let stored = rt::thread(move || vault::add(&items)).await;
         let failed = wanted - stored.len();
-        if failed > 0 {
+        if failed > 0 && vault::shut() {
+            w.toast(t("The vault can't be opened now, so nothing was moved. Everything is still in your library."));
+        } else if failed > 0 {
             w.toast(&plural(failed as i64, "{n} item couldn't be moved to the vault. It's still in your library.", "{n} items couldn't be moved to the vault. They're still in your library.", &[]));
         }
         if stored.is_empty() {

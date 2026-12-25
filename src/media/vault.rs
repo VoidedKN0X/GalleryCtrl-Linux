@@ -12,7 +12,7 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use gtk::prelude::*;
 use gtk::{gdk, glib};
@@ -65,10 +65,62 @@ pub fn entries() -> Vec<VaultEntry> {
     ENTRIES.lock().unwrap().clone().unwrap_or_default()
 }
 
-/// Reads the encrypted index (worker thread). Without the key (keyring locked) it stays unread.
+fn index() -> PathBuf {
+    dir().join("index.bin")
+}
+
+/// The vault's files: when each was written, and its id. Err: that can't be told now.
+fn files() -> std::io::Result<Vec<(i64, String)>> {
+    let mut l = vec![];
+    for e in std::fs::read_dir(dir())? {
+        let e = e?;
+        let Some(id) = e.file_name().to_string_lossy().strip_suffix(".gcv").map(str::to_string) else { continue };
+        let when = e.metadata()?.modified()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        l.push((when, id));
+    }
+    l.sort();
+    Ok(l)
+}
+
+/// There is no vault yet: no list, and no files either. Only then may a key be made or an empty list be saved:
+/// files without a list are photos nobody else has.
+pub fn new_vault() -> bool {
+    index().symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) && files().is_ok_and(|f| f.is_empty())
+}
+
+/// There is a vault, but it can't be opened now: nothing is changed in it, and it isn't called empty.
+pub fn shut() -> bool {
+    ENTRIES.lock().unwrap().is_none() && !new_vault()
+}
+
+/// The vault is [shut] because the keyring no longer has its key.
+pub fn key_lost() -> bool {
+    shut() && keys::none_there()
+}
+
+/// Files in the vault that can be read but not opened. They stay where they are.
+static DAMAGED: AtomicUsize = AtomicUsize::new(0);
+/// The list was gone, and was made again from the files (in this run).
+static NAMES_LOST: AtomicBool = AtomicBool::new(false);
+
+pub fn damaged_files() -> usize {
+    DAMAGED.load(Ordering::SeqCst)
+}
+
+pub fn names_lost() -> bool {
+    NAMES_LOST.load(Ordering::SeqCst)
+}
+
+/// Reads the encrypted index (worker thread). The vault stays [shut] without the key (keyring locked), with
+/// one that opens neither the index nor anything else in the vault (that is another key, not a damaged list),
+/// and while something in it can't be read.
 pub fn load() {
     let _op = OP.lock().unwrap_or_else(|e| e.into_inner());
-    let index = dir().join("index.bin");
+    load_now();
+}
+
+/// [load], for who has [OP] already.
+fn load_now() {
     // Half-written files from an add that was cut off.
     if let Ok(rd) = std::fs::read_dir(dir()) {
         for e in rd.flatten() {
@@ -77,25 +129,107 @@ pub fn load() {
             }
         }
     }
-    let list = if index.exists() {
-        let Some(key) = keys::get(false) else {
-            sweep_thumbnails();
-            return;
-        };
-        match std::fs::read(&index).ok().and_then(|b| vaultformat::open_sealed(&key, &b)).and_then(|b| serde_json::from_slice::<Vec<VaultEntry>>(&b).ok()) {
-            Some(l) => l,
-            None => {
-                // Never overwrite an index that can't be read right now: keep it aside.
-                let _ = std::fs::rename(&index, dir().join(format!("index.unreadable-{}.bin", paths::now_ms())));
-                vec![]
-            }
-        }
-    } else {
-        vec![]
-    };
-    *ENTRIES.lock().unwrap() = Some(list);
+    // (A list that is known already stays: it is newer than nothing.)
+    if let Some(list) = if new_vault() { Some(vec![]) } else { read_list() } {
+        *ENTRIES.lock().unwrap() = Some(list);
+    }
     crate::events::send(crate::events::Event::Vault);
     sweep_thumbnails();
+}
+
+fn read_list() -> Option<Vec<VaultEntry>> {
+    let key = keys::get(false)?;
+    let index = index();
+    let saved = crate::intact::bytes(&index).ok()?;
+    let list = saved.as_ref().and_then(|b| vaultformat::open_sealed(&key, b)).and_then(|b| serde_json::from_slice::<Vec<VaultEntry>>(&b).ok());
+    if let Some(mut l) = list {
+        settle(&l);
+        // An entry whose file is really gone shows nothing. One that can't be read now stays.
+        let gone = |p: PathBuf| p.symlink_metadata().is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        l.retain(|e| !(gone(chunked(&e.id)) && gone(leaving(&e.id))));
+        // (What isn't in the list but opens was being added when GalleryCtrl stopped: the library still has it.)
+        if let Ok((lost, damaged, _)) = look(&key, |id| !l.iter().any(|e| e.id == id)) {
+            DAMAGED.store(damaged, Ordering::SeqCst);
+            // With an earlier list set aside, it may be from that one: it comes back.
+            let old = if lost.is_empty() { vec![] } else { lists_aside() };
+            if !old.is_empty() {
+                let names: Vec<VaultEntry> = old.iter().filter_map(|p| std::fs::read(p).ok()).filter_map(|b| vaultformat::open_sealed(&key, &b)).filter_map(|b| serde_json::from_slice::<Vec<VaultEntry>>(&b).ok()).flatten().collect();
+                for e in lost {
+                    let known = names.iter().find(|n| n.id == e.id).cloned();
+                    if known.is_none() {
+                        NAMES_LOST.store(true, Ordering::SeqCst);
+                    }
+                    l.push(known.unwrap_or(e));
+                }
+                // (Not saved, on a full phone: shown all the same, and looked for again next time.)
+                let _ = save(&key, l.clone());
+            }
+        }
+        return Some(l);
+    }
+    // The list is gone or damaged: what is in the vault says itself what it is, except for its name.
+    let (l, damaged, key_fits) = look(&key, |_| true).ok()?;
+    if damaged > 0 && !key_fits {
+        return None;
+    }
+    if saved.is_some() {
+        crate::intact::damaged(&index);
+    } else {
+        NAMES_LOST.store(true, Ordering::SeqCst);
+    }
+    DAMAGED.store(damaged, Ordering::SeqCst);
+    // (Not saved, on a full phone: shown all the same, and made again next time.)
+    let _ = save(&key, l.clone());
+    Some(l)
+}
+
+/// Lists that couldn't be opened and were kept: by intact.rs, and as "index.unreadable-<time>.bin" by GalleryCtrl
+/// 1.0.11 and before, which started an empty list then.
+fn lists_aside() -> Vec<PathBuf> {
+    let kept = |n: &str| n.starts_with("index.unreadable-") || n.starts_with("index.bin.unreadable-");
+    std::fs::read_dir(dir()).into_iter().flatten().flatten().filter(|e| kept(&e.file_name().to_string_lossy())).map(|e| e.path()).collect()
+}
+
+/// Opens the vault's files that `which` asks for: those that open, how many don't, and whether the key fits
+/// any of them. Err: one can't be read now, so nothing can be said about it.
+fn look(key: &[u8; 32], which: impl Fn(&str) -> bool) -> std::io::Result<(Vec<VaultEntry>, usize, bool)> {
+    use std::io::ErrorKind::InvalidData;
+    // (Known from before in this run: with its name.)
+    let known = entries();
+    let (mut list, mut damaged, mut key_fits) = (vec![], 0, false);
+    for (date, id) in files()?.into_iter().filter(|(_, id)| which(id)) {
+        let mut r = match ChunkedReader::open(&chunked(&id), key) {
+            Ok(r) => r,
+            Err(e) if e.kind() == InvalidData => {
+                damaged += 1;
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
+        key_fits = true;
+        let mut head = [0u8; 512];
+        let n = match r.read_at(0, &mut head) {
+            Ok(n) => n,
+            Err(e) if e.kind() == InvalidData => {
+                damaged += 1;
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
+        if let Some(e) = known.iter().find(|e| e.id == id) {
+            list.push(e.clone());
+            continue;
+        }
+        let mime = gtk::gio::content_type_guess(None::<&std::path::Path>, &head[..n]).0.to_string();
+        let ext = match mime.split('/').nth(1).unwrap_or("bin") {
+            "jpeg" => "jpg",
+            "quicktime" => "mov",
+            "x-matroska" => "mkv",
+            other => other,
+        };
+        list.push(VaultEntry { name: format!("{}.{ext}", list.len() + 1), id, mime, date, size: r.size, width: 0, height: 0 });
+    }
+    Ok((list, damaged, key_fits))
 }
 
 /// Once per run, when the vault's list was looked for: removes thumbnails in the shared store
@@ -114,7 +248,7 @@ fn sweep_thumbnails() {
 
 fn save(key: &[u8; 32], list: Vec<VaultEntry>) -> std::io::Result<()> {
     let sealed = vaultformat::seal(key, &serde_json::to_vec(&list).unwrap_or_default());
-    paths::write_atomic(&dir().join("index.bin"), &sealed)?;
+    crate::intact::write(&dir().join("index.bin"), &sealed)?;
     *ENTRIES.lock().unwrap() = Some(list);
     crate::events::send(crate::events::Event::Vault);
     Ok(())
@@ -135,16 +269,15 @@ fn write_thumb(key: &[u8; 32], id: &str, t: &gdk::Texture) {
 }
 
 /// Encrypts copies of [items] into the vault, each with an encrypted thumbnail. Returns the items
-/// stored (their originals are deleted next). Worker thread.
+/// stored (their originals are deleted next); none while the vault is [shut]. Worker thread.
 pub fn add(items: &[MediaItem]) -> Vec<MediaItem> {
     let _op = OP.lock().unwrap_or_else(|e| e.into_inner());
-    let Some(key) = keys::get(true) else { return vec![] };
     if ENTRIES.lock().unwrap().is_none() {
-        drop(_op);
-        load();
-        return add(items);
+        load_now();
     }
-    let mut list = entries();
+    let Some(mut list) = ENTRIES.lock().unwrap().clone() else { return vec![] };
+    let Some(key) = keys::get(new_vault()) else { return vec![] };
+    let before = list.len();
     let mut done = vec![];
     for i in items {
         if CLOSED.load(Ordering::SeqCst) {
@@ -165,10 +298,20 @@ pub fn add(items: &[MediaItem]) -> Vec<MediaItem> {
         list.push(VaultEntry { id, name: i.name.clone(), mime: i.mime.to_string(), date: i.date, size: i.size, width: i.width, height: i.height });
         done.push(i.clone());
     }
-    if CLOSED.load(Ordering::SeqCst) || !done.is_empty() && save(&key, list).is_err() {
+    if CLOSED.load(Ordering::SeqCst) {
+        return vec![];
+    }
+    if !done.is_empty() && save(&key, list.clone()).is_err() {
+        // (They stay in the library.)
+        list[before..].iter().for_each(delete_files);
         return vec![];
     }
     done
+}
+
+fn delete_files(e: &VaultEntry) {
+    let _ = std::fs::remove_file(chunked(&e.id));
+    let _ = std::fs::remove_file(thumb_file(&e.id));
 }
 
 /// A reader of [e]'s plaintext (videos stream from it).
@@ -217,12 +360,23 @@ fn restore_dir(video: bool) -> PathBuf {
     glib::user_special_dir(d).unwrap_or_else(|| glib::home_dir().join(if video { "Videos" } else { "Pictures" })).join("GalleryCtrl")
 }
 
+/// How [restore] ended.
+#[derive(Debug, PartialEq)]
+pub enum Restored {
+    Yes,
+    /// It's in the library, but couldn't be taken out of the vault's list: it's in both.
+    AlsoInVault,
+    /// It's only in the vault, as before.
+    No,
+}
+
 /// Puts an entry back in the library and removes it from the vault, piece by piece straight from
-/// the encrypted file. False if it failed: the entry stays and nothing half-written is left.
-pub fn restore(e: &VaultEntry) -> bool {
+/// the encrypted file. The vault lets go of it only once the new file and its name are on the disk.
+pub fn restore(e: &VaultEntry) -> Restored {
     let dest = restore_dir(e.is_video());
+    let made = !dest.exists();
     if std::fs::create_dir_all(&dest).is_err() {
-        return false;
+        return Restored::No;
     }
     let name = crate::media::edits::clean(&e.name, 255).unwrap_or_else(|| format!("restored.{}", e.mime.split('/').nth(1).unwrap_or("bin")));
     let to = crate::media::edits::free_name(&dest, &name);
@@ -238,65 +392,129 @@ pub fn restore(e: &VaultEntry) -> bool {
     })();
     if ok.is_err() {
         let _ = std::fs::remove_file(&tmp);
+        return Restored::No;
+    }
+    let sync = |d: &std::path::Path| std::fs::File::open(d).and_then(|d| d.sync_all()).is_ok();
+    let kept = sync(&dest) && (!made || dest.parent().is_none_or(sync));
+    if kept && remove(e) { Restored::Yes } else { Restored::AlsoInVault }
+}
+
+/// Deletes one entry for good. False: it is still there, and in the list. The file is put out of the way first,
+/// then the list is saved without it, then the file goes: cut off anywhere, the list says which it is ([settle]).
+pub fn remove(e: &VaultEntry) -> bool {
+    let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
+    let Some(list) = ENTRIES.lock().unwrap().clone() else { return false };
+    let Some(key) = keys::get(false) else { return false };
+    let missing = |r: std::io::Result<()>| r.is_err_and(|x| x.kind() == std::io::ErrorKind::NotFound);
+    let away = std::fs::rename(chunked(&e.id), leaving(&e.id));
+    if away.is_err() && !missing(away) {
         return false;
     }
-    remove(e);
+    let ok = save(&key, list.iter().filter(|x| x.id != e.id).cloned().collect()).is_ok();
+    let gone = ok && {
+        let r = std::fs::remove_file(leaving(&e.id));
+        r.is_ok() || missing(r)
+    };
+    if !gone {
+        let _ = std::fs::rename(leaving(&e.id), chunked(&e.id));
+        if ok {
+            let _ = save(&key, list);
+        }
+        return false;
+    }
+    let _ = std::fs::remove_file(thumb_file(&e.id));
     true
 }
 
-/// Deletes one entry for good.
-pub fn remove(e: &VaultEntry) {
-    let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
-    let Some(key) = keys::get(false) else { return };
-    let _ = std::fs::remove_file(chunked(&e.id));
-    let _ = std::fs::remove_file(thumb_file(&e.id));
-    let _ = save(&key, entries().into_iter().filter(|x| x.id != e.id).collect());
+/// Where a file is while it is being deleted.
+fn leaving(id: &str) -> PathBuf {
+    dir().join(format!("{id}.leaving"))
+}
+
+/// Ends what [remove] was doing when GalleryCtrl stopped: what is still in the list stays, the rest goes.
+fn settle(list: &[VaultEntry]) {
+    for f in std::fs::read_dir(dir()).into_iter().flatten().flatten() {
+        let name = f.file_name().to_string_lossy().into_owned();
+        let Some(id) = name.strip_suffix(".leaving") else { continue };
+        if !list.iter().any(|e| e.id == id) {
+            let _ = std::fs::remove_file(f.path());
+            let _ = std::fs::remove_file(thumb_file(id));
+        } else if !chunked(id).exists() {
+            let _ = std::fs::rename(f.path(), chunked(id));
+        }
+    }
+}
+
+/// What [export_to] wrote.
+#[derive(Debug, PartialEq)]
+pub struct Exported {
+    pub items: usize,
+    /// Names of what couldn't be read, so isn't in the file.
+    pub missing: Vec<String>,
+    /// Files in the vault that aren't in its list because they can't be opened.
+    pub unnamed: usize,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum ExportError {
+    Shut,
+    Io,
 }
 
 /// Writes a password-protected copy of everything in the vault to [dest] ([vaultexport]); the
-/// vault itself is left as it is. Returns the number of items written. [progress] gets (done, total).
-pub fn export_to(dest: &std::path::Path, password: &str, progress: &dyn Fn(usize, usize)) -> std::io::Result<usize> {
+/// vault itself is left as it is. [progress] gets (done, total). What was at [dest] is only replaced by a
+/// finished export with something in it.
+pub fn export_to(dest: &std::path::Path, password: &str, progress: &dyn Fn(usize, usize)) -> Result<Exported, ExportError> {
     use crate::media::vaultexport::{Details, Writer};
     let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
-    let key = keys::get(false).ok_or_else(|| std::io::Error::other("no key"))?;
-    let list = entries();
+    let Some(list) = ENTRIES.lock().unwrap().clone() else { return Err(ExportError::Shut) };
+    let key = keys::get(false).ok_or(ExportError::Shut)?;
     let tmp = dest.with_extension("gcvault.part");
     let r = (|| {
         let mut w = Writer::create(&tmp, password)?;
+        let mut missing = vec![];
         for (i, e) in list.iter().enumerate() {
             progress(i, list.len());
+            // Read through first: a record that stops half-way would spoil the whole file.
+            let whole = ChunkedReader::open(&chunked(&e.id), &key).and_then(|mut r| r.copy_to(&mut std::io::sink()).map(|_| r));
+            let Ok(mut r) = whole else {
+                missing.push(e.name.clone());
+                continue;
+            };
             let thumb = ChunkedReader::open(&thumb_file(&e.id), &key).and_then(|mut r| r.read_all()).unwrap_or_default();
-            let mut r = ChunkedReader::open(&chunked(&e.id), &key)?;
             let d = Details { name: e.name.clone(), mime: e.mime.clone(), date: e.date, size: r.size, width: e.width, height: e.height };
             w.add(&d, &thumb, |out| r.copy_to(out).map(|_| ()))?;
         }
-        let n = w.finish()?;
+        let items = w.finish()? as usize;
+        if items == 0 {
+            return Err(std::io::Error::other("nothing to export"));
+        }
         std::fs::rename(&tmp, dest)?;
-        Ok(n as usize)
+        Ok(Exported { items, missing, unnamed: damaged_files() })
     })();
     if r.is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
-    r
+    r.map_err(|_| ExportError::Io)
 }
 
 /// Adds everything from a vault export to the vault. What is already there (same name, size and
 /// date) is left alone; the export file isn't changed.
 pub fn import_from(src: &std::path::Path, password: &str, progress: &dyn Fn(usize)) -> Result<crate::media::vaultexport::Imported, crate::media::vaultexport::ImportError> {
     use crate::media::vaultexport::{ImportError, Imported, Next, Reader};
-    if ENTRIES.lock().unwrap().is_none() {
-        load();
-    }
     let _op = OP.lock().unwrap_or_else(|x| x.into_inner());
+    if ENTRIES.lock().unwrap().is_none() {
+        load_now();
+    }
+    let Some(mut list) = ENTRIES.lock().unwrap().clone() else { return Err(ImportError::Shut) };
     let mut r = Reader::open(src, password)?;
     // The password is checked on the first record before the vault's key is made or asked for.
     let mut next = r.next()?;
-    let key = keys::get(true).ok_or_else(|| ImportError::Io("no key".into()))?;
+    let key = keys::get(new_vault()).ok_or(ImportError::Shut)?;
     let _ = std::fs::create_dir_all(dir());
     if CLOSED.load(Ordering::SeqCst) {
         return Err(ImportError::Io("closed".into()));
     }
-    let mut list = entries();
     let mut res = Imported::default();
     let mut seen = 0u64;
     loop {
@@ -321,7 +539,10 @@ pub fn import_from(src: &std::path::Path, password: &str, progress: &dyn Fn(usiz
                         list.push(VaultEntry { id, name: d.name.clone(), mime: d.mime.clone(), date: d.date, size: d.size, width: d.width, height: d.height });
                         res.added += 1;
                         // Kept as it goes, so nothing brought in is lost if the app is closed half-way.
-                        save(&key, list.clone()).map_err(|x| ImportError::Io(x.to_string()))?;
+                        if let Err(x) = save(&key, list.clone()) {
+                            list.last().inspect(|e| delete_files(e));
+                            return Err(ImportError::Io(x.to_string()));
+                        }
                     }
                 }
             }
@@ -367,6 +588,9 @@ pub fn delete_all() -> bool {
         return false;
     }
     keys::delete();
+    crate::intact::forget(&dir());
+    DAMAGED.store(0, Ordering::SeqCst);
+    NAMES_LOST.store(false, Ordering::SeqCst);
     *ENTRIES.lock().unwrap() = Some(vec![]);
     crate::events::send(crate::events::Event::Vault);
     true
@@ -417,7 +641,7 @@ mod tests {
         }
         let photo = entries().into_iter().find(|x| x.name == "IMG_0003.jpg").unwrap();
         assert!(image(&photo, 512).is_some());
-        assert!(restore(&photo));
+        assert_eq!(restore(&photo), Restored::Yes);
         assert_eq!(std::fs::read(work.join("GalleryCtrl/IMG_0003.jpg")).unwrap(), std::fs::read(work.join("IMG_0003.jpg")).unwrap());
         assert_eq!(entries().len(), 2);
         let clip = entries().into_iter().find(|x| x.is_video()).unwrap();
@@ -425,6 +649,337 @@ mod tests {
         assert!(video::frame(&video::Src::Vault(r), 128).is_some(), "video from the encrypted file");
         delete_all();
         assert!(entries().is_empty());
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// The list is lost: what is in the vault is still there, and the damaged list is kept.
+    #[test]
+    fn a_damaged_list_loses_no_photo() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        *ENTRIES.lock().unwrap() = None;
+        let tmp = std::env::temp_dir().join(format!("gc-vault-damaged-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        unsafe { std::env::set_var("GALLERYCTRL_DATA", tmp.join("data")) };
+        let Some(key) = keys::get(true) else { return };
+        let png = b"\x89PNG\r\n\x1a\n and the rest";
+        let e = VaultEntry { id: new_id(), name: "beach.png".into(), mime: "image/png".into(), date: 5, size: png.len() as u64, width: 1, height: 1 };
+        vaultformat::write_file(&chunked(&e.id), &key, |w| w.write_all(png)).unwrap();
+        save(&key, vec![e.clone()]).unwrap();
+        let index = index();
+        for damage in [&b""[..], b"\0\0\0", &std::fs::read(&index).unwrap()[..20]] {
+            std::fs::write(&index, damage).unwrap();
+            *ENTRIES.lock().unwrap() = None;
+            load();
+            let l = entries();
+            assert!(l.len() == 1 && l[0].id == e.id && l[0].mime == "image/png" && l[0].name == "1.png");
+            assert_eq!(reader(&l[0]).unwrap().read_all().unwrap(), png);
+            assert!(crate::intact::take_notice(&dir()) && !crate::intact::complete(&index));
+        }
+        // Another key opens neither the list nor the photo: nothing is changed, and nothing goes in.
+        save(&key, vec![e.clone()]).unwrap();
+        let (list, other) = (std::fs::read(&index).unwrap(), [8u8; 32]);
+        let foreign = vaultformat::seal(&other, b"[]");
+        vaultformat::write_file(&chunked(&e.id), &other, |w| w.write_all(png)).unwrap();
+        for l in [&foreign, &list[..20].to_vec()] {
+            std::fs::write(&index, l).unwrap();
+            *ENTRIES.lock().unwrap() = None;
+            load();
+            assert!(shut() && entries().is_empty());
+            assert!(add(&[]).is_empty());
+            assert_eq!(&std::fs::read(&index).unwrap(), l);
+            assert!(!crate::intact::take_notice(&dir()), "not called damaged");
+        }
+        // With nothing in the vault there is nothing to lose.
+        std::fs::remove_file(chunked(&e.id)).unwrap();
+        load();
+        assert!(!shut() && entries().is_empty() && crate::intact::take_notice(&dir()));
+        assert!(delete_all());
+        open_again();
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// A vault of its own with `n` made-up photos, sealed with the test key.
+    fn made_up(name: &str, n: usize) -> (PathBuf, Vec<VaultEntry>) {
+        *ENTRIES.lock().unwrap() = None;
+        DAMAGED.store(0, Ordering::SeqCst);
+        NAMES_LOST.store(false, Ordering::SeqCst);
+        keys::NO_KEY.set(false);
+        let tmp = std::env::temp_dir().join(format!("gc-vault-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        unsafe { std::env::set_var("GALLERYCTRL_DATA", tmp.join("data")) };
+        let key = keys::get(true).unwrap();
+        let list: Vec<_> = (0..n).map(|k| VaultEntry { id: new_id(), name: format!("photo-{k}.png"), mime: "image/png".into(), date: 5, size: PNG.len() as u64, width: 1, height: 1 }).collect();
+        for e in &list {
+            vaultformat::write_file(&chunked(&e.id), &key, |w| w.write_all(PNG)).unwrap();
+        }
+        save(&key, list.clone()).unwrap();
+        (tmp, list)
+    }
+
+    const PNG: &[u8] = b"\x89PNG\r\n\x1a\n and the rest";
+
+    /// GalleryCtrl starts again.
+    fn restart() {
+        *ENTRIES.lock().unwrap() = None;
+        load();
+    }
+
+    fn ids(l: &[VaultEntry]) -> Vec<String> {
+        let mut v: Vec<_> = l.iter().map(|e| e.id.clone()).collect();
+        v.sort();
+        v
+    }
+
+    /// The list is gone, the files are there: never a new vault, never a new key.
+    #[test]
+    fn files_without_a_list_are_no_new_vault() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (tmp, list) = made_up("gone", 2);
+        std::fs::remove_file(index()).unwrap();
+        // Without the key.
+        keys::NO_KEY.set(true);
+        restart();
+        assert!(shut() && !new_vault() && entries().is_empty());
+        assert!(add(&[]).is_empty() && !index().exists());
+        assert_eq!(export_to(&tmp.join("x"), "a long password", &|_, _| {}), Err(ExportError::Shut));
+        assert_eq!(import_from(&tmp.join("x"), "a long password", &|_| {}).err(), Some(crate::media::vaultexport::ImportError::Shut));
+        assert!(!remove(&list[0]) && chunked(&list[0].id).exists());
+        assert!(keys::NO_KEY.get(), "no key was made");
+        // With it: they are back, and in a list again.
+        keys::NO_KEY.set(false);
+        restart();
+        assert!(!shut() && names_lost() && damaged_files() == 0);
+        assert_eq!(ids(&entries()), ids(&list));
+        restart();
+        assert_eq!(ids(&entries()), ids(&list));
+        // Nothing at all: a new vault, which gets a key.
+        assert!(delete_all());
+        open_again();
+        keys::NO_KEY.set(true);
+        restart();
+        assert!(new_vault() && !shut() && entries().is_empty() && !names_lost());
+        add(&[]);
+        assert!(!keys::NO_KEY.get());
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// GalleryCtrl 1.0.11 set a list aside that it couldn't open and went on with an empty one: its photos come back.
+    #[test]
+    fn photos_of_an_older_list_come_back() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (tmp, list) = made_up("older", 3);
+        let key = keys::get(true).unwrap();
+        // Not in the list and no older list: it was being added.
+        save(&key, list[2..].to_vec()).unwrap();
+        restart();
+        assert_eq!(ids(&entries()), ids(&list[2..]));
+        // An older list that opens: with names. Once, not again and again.
+        let old = dir().join("index.unreadable-5.bin");
+        std::fs::write(&old, vaultformat::seal(&key, &serde_json::to_vec(&list[..2]).unwrap())).unwrap();
+        for _ in 0..2 {
+            restart();
+            assert_eq!(ids(&entries()), ids(&list));
+            assert!(entries().iter().all(|e| e.name.starts_with("photo-")) && !names_lost() && old.exists());
+        }
+        // What is deleted now stays deleted.
+        assert!(remove(&list[0]));
+        restart();
+        assert_eq!(ids(&entries()), ids(&list[1..]));
+        // Cut off while deleting: before the list was saved it stays, after it the photo is gone.
+        std::fs::rename(chunked(&list[1].id), leaving(&list[1].id)).unwrap();
+        restart();
+        assert!(ids(&entries()) == ids(&list[1..]) && reader(&list[1]).is_some() && !leaving(&list[1].id).exists());
+        std::fs::rename(chunked(&list[1].id), leaving(&list[1].id)).unwrap();
+        save(&key, list[2..].to_vec()).unwrap();
+        restart();
+        assert!(ids(&entries()) == ids(&list[2..]) && !leaving(&list[1].id).exists() && !chunked(&list[1].id).exists());
+        // An entry whose file is really gone isn't shown; nothing is called damaged or lost.
+        save(&key, list[1..].to_vec()).unwrap();
+        restart();
+        assert!(ids(&entries()) == ids(&list[2..]) && damaged_files() == 0 && !names_lost());
+        vaultformat::write_file(&chunked(&list[1].id), &key, |w| w.write_all(PNG)).unwrap();
+        // One that doesn't open: without names, and said.
+        std::fs::write(&old, b"damaged").unwrap();
+        save(&key, list[2..].to_vec()).unwrap();
+        restart();
+        assert_eq!(ids(&entries()), ids(&list[1..]));
+        assert!(names_lost() && old.exists());
+        // "Forgot PIN?" takes the older list too.
+        assert!(delete_all() && !old.exists());
+        open_again();
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// A file that can't be read isn't gone, and a delete that fails keeps the photo and its place in the list.
+    #[test]
+    fn a_failed_delete_keeps_the_photo() {
+        use std::os::unix::fs::PermissionsExt;
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        unsafe { setfsuid(65534) };
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (tmp, list) = made_up("faildel", 2);
+        let rights = |p: PathBuf, m| std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
+        rights(chunked(&list[0].id), 0);
+        restart();
+        assert!(ids(&entries()) == ids(&list) && reader(&list[0]).is_none());
+        rights(chunked(&list[0].id), 0o600);
+        rights(dir(), 0o500);
+        assert!(std::fs::write(dir().join("x"), b"x").is_err(), "nothing can be changed there");
+        assert!(!remove(&list[0]));
+        assert!(ids(&entries()) == ids(&list) && reader(&list[0]).is_some());
+        restart();
+        assert!(ids(&entries()) == ids(&list) && reader(&list[0]).is_some());
+        rights(dir(), 0o700);
+        // The list can't be saved: the file comes back to its place.
+        std::fs::remove_file(index()).unwrap();
+        std::fs::create_dir(index()).unwrap();
+        assert!(!remove(&list[0]) && reader(&list[0]).is_some() && ids(&entries()) == ids(&list));
+        // The file itself can't be deleted (there is a folder in its place, with something in it).
+        std::fs::remove_dir(index()).unwrap();
+        std::fs::remove_file(chunked(&list[1].id)).unwrap();
+        std::fs::create_dir_all(chunked(&list[1].id).join("x")).unwrap();
+        assert!(!remove(&list[1]) && chunked(&list[1].id).join("x").is_dir() && ids(&entries()) == ids(&list));
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// A file that can't be read now isn't damaged; one that is, is counted and kept.
+    #[test]
+    fn unreadable_is_not_damaged() {
+        use std::os::unix::fs::PermissionsExt;
+        // (The build machine is root, whom a file without rights doesn't stop: only this thread isn't.)
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        unsafe { setfsuid(65534) };
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (tmp, list) = made_up("rights", 3);
+        let good = std::fs::read(index()).unwrap();
+        let rights = |m| std::fs::set_permissions(chunked(&list[1].id), std::fs::Permissions::from_mode(m)).unwrap();
+        for damaged in [true, false] {
+            if damaged { std::fs::write(index(), b"damaged").unwrap() } else { std::fs::remove_file(index()).unwrap() }
+            rights(0);
+            assert!(std::fs::read(chunked(&list[1].id)).is_err(), "can't be read");
+            restart();
+            assert!(shut() && entries().is_empty() && damaged_files() == 0);
+            assert_eq!(std::fs::read(index()).ok(), damaged.then(|| b"damaged".to_vec()), "nothing was written");
+            rights(0o600);
+            restart();
+            assert_eq!(ids(&entries()), ids(&list));
+        }
+        // Cut off: left out, counted, kept, and still counted with a good list.
+        std::fs::write(chunked(&list[1].id), &std::fs::read(chunked(&list[1].id)).unwrap()[..30]).unwrap();
+        std::fs::remove_file(index()).unwrap();
+        restart();
+        assert_eq!((entries().len(), damaged_files()), (2, 1));
+        restart();
+        assert_eq!((entries().len(), damaged_files()), (2, 1));
+        assert!(chunked(&list[1].id).exists());
+        assert_ne!(std::fs::read(index()).unwrap(), good);
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// The list can't be saved: nothing is deleted.
+    #[test]
+    fn nothing_is_deleted_before_the_list() {
+        use std::os::unix::fs::PermissionsExt;
+        unsafe extern "C" {
+            fn setfsuid(uid: u32) -> i32;
+        }
+        unsafe { setfsuid(65534) };
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (tmp, list) = made_up("delete", 2);
+        restart();
+        // (The list is a link into a folder nobody can write in; the vault's own folder can be written.)
+        let shelf = tmp.join("shelf");
+        std::fs::create_dir(&shelf).unwrap();
+        std::fs::rename(index(), shelf.join("index.bin")).unwrap();
+        std::os::unix::fs::symlink(shelf.join("index.bin"), index()).unwrap();
+        std::fs::set_permissions(&shelf, std::fs::Permissions::from_mode(0o500)).unwrap();
+        assert!(std::fs::write(shelf.join("x"), b"x").is_err(), "nothing can be written there");
+        assert!(!remove(&list[0]));
+        assert!(chunked(&list[0].id).exists() && entries().len() == 2);
+        std::fs::set_permissions(&shelf, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(remove(&list[0]));
+        assert!(!chunked(&list[0].id).exists() && entries().len() == 1);
+        restart();
+        assert_eq!(ids(&entries()), ids(&list[1..]));
+        std::fs::remove_dir_all(&tmp).ok();
+    }
+
+    /// The storage is full while a photo goes in: it stays in the library, and nothing half stays in the
+    /// vault. Needs a small file system of its own: GALLERYCTRL_TEST_FULL=<its folder, 1 MiB> .
+    #[test]
+    fn a_full_storage_leaves_nothing_half() {
+        let Ok(small) = crate::test_env("GALLERYCTRL_TEST_FULL").map(PathBuf::from) else { return };
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (tmp, list) = made_up("full", 2);
+        std::fs::remove_dir_all(small.join("data")).ok();
+        std::fs::create_dir_all(small.join("data/vault")).unwrap();
+        for e in std::fs::read_dir(dir()).unwrap().flatten() {
+            std::fs::copy(e.path(), small.join("data/vault").join(e.file_name())).unwrap();
+        }
+        unsafe { std::env::set_var("GALLERYCTRL_DATA", small.join("data")) };
+        restart();
+        let photo = |name: &str, size: usize| {
+            let path = tmp.join(name);
+            std::fs::write(&path, vec![7u8; size]).unwrap();
+            MediaItem { id: 1, path, name: name.into(), mime: "image/png", album: String::new(), album_id: 0, relative_path: String::new(), date: 5, size: size as u64, width: 1, height: 1, duration_ms: 0, favorite: false, mtime: 1 }
+        };
+        let files = || {
+            let mut v: Vec<_> = std::fs::read_dir(dir()).unwrap().flatten().map(|e| (e.file_name(), std::fs::read(e.path()).unwrap())).collect();
+            v.sort();
+            v
+        };
+        let before = files();
+        // Too big; one that fits is taken, the one after it isn't.
+        let big = photo("big.png", 3 << 20);
+        assert!(add(&[big.clone()]).is_empty());
+        assert!(files() == before && big.path.exists() && ids(&entries()) == ids(&list));
+        let done = add(&[photo("small.png", 1000), big.clone()]);
+        assert!(done.len() == 1 && done[0].name == "small.png" && big.path.exists());
+        assert!(entries().len() == 3 && files().len() == before.len() + 1);
+        // The photo still fits, the list doesn't any more.
+        let before = files();
+        let fill = small.join("fill");
+        let mut f = std::fs::File::create(&fill).unwrap();
+        while std::io::Write::write_all(&mut f, &[0u8; 4096]).is_ok() {}
+        f.set_len(f.metadata().unwrap().len() - 4096).unwrap();
+        let tiny = photo("tiny.png", 1000);
+        assert!(add(&[tiny.clone()]).is_empty());
+        assert!(files() == before && tiny.path.exists() && entries().len() == 3);
+        std::fs::remove_file(&fill).unwrap();
+        restart();
+        assert!(entries().len() == 3 && entries().iter().all(|e| reader(e).unwrap().read_all().is_ok()));
+        std::fs::remove_dir_all(&tmp).ok();
+        std::fs::remove_dir_all(small.join("data")).ok();
+    }
+
+    /// An export replaces an older one only when it's finished; what can't be read is named.
+    #[test]
+    fn an_older_export_stays() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (tmp, list) = made_up("export-old", 2);
+        restart();
+        let file = tmp.join("copy.gcvault");
+        std::fs::write(&file, b"the older one").unwrap();
+        let export = || export_to(&file, "a long password", &|_, _| {});
+        let known = ENTRIES.lock().unwrap().take();
+        assert_eq!(export(), Err(ExportError::Shut));
+        *ENTRIES.lock().unwrap() = known;
+        let whole = std::fs::read(chunked(&list[0].id)).unwrap();
+        for e in &list {
+            let b = std::fs::read(chunked(&e.id)).unwrap();
+            std::fs::write(chunked(&e.id), &b[..b.len() - 3]).unwrap();
+        }
+        assert_eq!(export(), Err(ExportError::Io), "nothing can be read");
+        assert_eq!(std::fs::read(&file).unwrap(), b"the older one");
+        assert_eq!(std::fs::read_dir(&tmp).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".part")).count(), 0);
+        std::fs::write(chunked(&list[0].id), whole).unwrap();
+        assert_eq!(export().unwrap(), Exported { items: 1, missing: vec!["photo-1.png".into()], unnamed: 0 });
         std::fs::remove_dir_all(&tmp).ok();
     }
 
@@ -450,7 +1005,7 @@ mod tests {
         }
         save(&key, list.clone()).unwrap();
         let file = tmp.join("copy.gcvault");
-        assert_eq!(export_to(&file, "a long password", &|_, _| {}).unwrap(), 2);
+        assert_eq!(export_to(&file, "a long password", &|_, _| {}).unwrap(), Exported { items: 2, missing: vec![], unnamed: 0 });
         assert_eq!(entries().len(), 2, "the vault is left as it is");
         let raw = std::fs::read(&file).unwrap();
         assert!(crate::media::meta::find(&raw, b"beach").is_none() && crate::media::meta::find(&raw, b"jpeg bytes").is_none());

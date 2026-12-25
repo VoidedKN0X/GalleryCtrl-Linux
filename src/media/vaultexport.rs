@@ -56,6 +56,8 @@ struct End {
 
 #[derive(Debug, PartialEq)]
 pub enum ImportError {
+    /// The vault itself can't be opened now.
+    Shut,
     /// Not a GalleryCtrl vault export (or a newer kind this version can't read).
     NotAnExport,
     WrongPassword,

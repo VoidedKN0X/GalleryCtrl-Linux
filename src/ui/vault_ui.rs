@@ -52,21 +52,43 @@ fn page(win: &Window) -> adw::NavigationPage {
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     let inner = vbox(6);
+    // What isn't as it was: a list that was gone, files that don't open.
+    let wrong = label("", &["caption", "warning"]);
+    for l in [&hint, &wrong] {
+        l.set_wrap(true);
+    }
+    wrong.set_xalign(0.0);
+    wrong.set_margin_start(16);
+    wrong.set_margin_end(16);
+    col.append(&wrong);
     inner.append(&hint);
     inner.append(&grid);
     stack.add_named(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(&inner).build(), Some("grid"));
     stack.add_named(&message_view("system-lock-screen-symbolic", t("The vault is empty"), Some(t("Select photos or videos and tap the lock to move them here. They're encrypted inside GalleryCtrl and removed from your library, so other apps can't see them.")), None), Some("empty"));
+    stack.add_named(&message_view("system-lock-screen-symbolic", t("The vault can't be opened now"), Some(t("This phone's keyring doesn't give its key, or it can't be read from the storage. Nothing was deleted or changed. Close GalleryCtrl and open it again; restarting the phone can help too.")), None), Some("shut"));
+    // (A long text: it scrolls at a large text size.)
+    let gone = message_view("system-lock-screen-symbolic", t("The vault's key isn't there"), Some(t("This phone's keyring answered, but it didn't have the key of this vault. That can be for a while only. Nothing was deleted.\n\nClose GalleryCtrl, restart the phone and look here again. If the vault opens then, export it at once.\n\nIf the key stays away, nobody can open this vault any more. To start again with an empty one, turn the app lock on and use \"Forgot PIN?\" on its page: that deletes this vault for good.")), None);
+    stack.add_named(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(&gone).build(), Some("lost"));
     stack.add_named(&adw::Spinner::builder().width_request(32).height_request(32).halign(gtk::Align::Center).valign(gtk::Align::Center).build(), Some("loading"));
     col.append(&stack);
     let thumbs: Rc<RefCell<std::collections::HashMap<String, gtk::gdk::Texture>>> = Rc::new(RefCell::new(Default::default()));
     let build = {
-        let (grid, stack, w, thumbs) = (grid.clone(), stack.clone(), win.clone(), thumbs.clone());
+        let (grid, stack, w, thumbs, wrong) = (grid.clone(), stack.clone(), win.clone(), thumbs.clone(), wrong.clone());
         Rc::new(move || {
             while let Some(c) = grid.first_child() {
                 grid.remove(&c);
             }
             let entries = vault::entries();
-            stack.set_visible_child_name(if entries.is_empty() { "empty" } else { "grid" });
+            let mut said: Vec<String> = vec![];
+            if vault::names_lost() {
+                said.push(t("The vault's list was gone. Your photos and videos are still here, but without their names.").into());
+            }
+            if vault::damaged_files() > 0 {
+                said.push(crate::i18n::plural(vault::damaged_files() as i64, "{n} file in the vault can't be opened. It is kept.", "{n} files in the vault can't be opened. They are kept.", &[]));
+            }
+            wrong.set_label(&said.join("\n"));
+            wrong.set_visible(!said.is_empty());
+            stack.set_visible_child_name(if vault::key_lost() { "lost" } else if vault::shut() { "shut" } else if entries.is_empty() { "empty" } else { "grid" });
             for (k, e) in entries.into_iter().enumerate() {
                 let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).build();
                 let o = gtk::Overlay::new();
@@ -105,7 +127,7 @@ fn page(win: &Window) -> adw::NavigationPage {
             }
         })
     };
-    if vault::entries().is_empty() && !vault::dir().join("index.bin").exists() {
+    if vault::entries().is_empty() && vault::new_vault() {
         build();
     } else {
         stack.set_visible_child_name("loading");
@@ -203,7 +225,10 @@ fn viewer(win: &Window, e: VaultEntry) {
         rt::spawn_local(async move {
             let ok = rt::thread(move || vault::restore(&e)).await;
             busy.set(false);
-            if ok {
+            if ok != vault::Restored::No {
+                if ok == vault::Restored::AlsoInVault {
+                    w.toast(t("Restored, but it couldn't be taken out of the vault: it's in both now."));
+                }
                 crate::media::library::reload();
                 if w.nav().visible_page().and_then(|p| p.tag()).as_deref() == Some("vault-item") {
                     w.nav().pop();
@@ -219,8 +244,11 @@ fn viewer(win: &Window, e: VaultEntry) {
         confirm(w.widget(), t("Delete from the vault?"), t("This is the only copy. It can't be recovered."), t("Delete"), true, move || {
             let (w3, e4) = (w2.clone(), e3.clone());
             rt::spawn_local(async move {
-                rt::thread(move || vault::remove(&e4)).await;
-                w3.nav().pop();
+                if rt::thread(move || vault::remove(&e4)).await {
+                    w3.nav().pop();
+                } else {
+                    w3.toast(t("Couldn't delete this item. It's still in the vault."));
+                }
             });
         });
     });
@@ -260,9 +288,9 @@ fn viewer(win: &Window, e: VaultEntry) {
 fn copy_sheet(win: &Window) {
     let (d, list) = crate::ui::actions::sheet(win, Some(t("Copy of the vault")));
     let w = win.clone();
-    let r = crate::ui::actions::sheet_row(&d, &list, t("Export the vault to a file"), Some(t("One file, encrypted with a password you choose. Keep it somewhere else: the vault itself can't be read on another phone or after a reset.")), "galleryctrl-download-symbolic", move || export(&w));
+    let r = crate::ui::actions::sheet_row(&d, &list, t("Export the vault to a file"), Some(t("One file, encrypted with a password you choose. Keep it somewhere else: the vault itself can't be read on another phone or after a reset.")), "galleryctrl-download-symbolic", move || if vault::shut() { w.toast(t("The vault can't be opened now")) } else { export(&w) });
     r.set_subtitle_lines(0);
-    r.set_sensitive(!vault::entries().is_empty());
+    r.set_sensitive(!vault::entries().is_empty() || vault::shut());
     let w = win.clone();
     let r = crate::ui::actions::sheet_row(&d, &list, t("Bring in a vault export"), Some(t("Adds the photos and videos of an export file to this vault. The file isn't changed.")), "galleryctrl-upload-symbolic", move || {
         lock::expect_return();
@@ -356,8 +384,23 @@ fn export(win: &Window) {
                 let r = rt::thread(move || vault::export_to(&dest, &password, &|a, b| { let _ = tx.try_send((a, b)); })).await;
                 bd.force_close();
                 match r {
-                    Ok(n) => w3.toast(&crate::i18n::plural(n as i64, "Vault exported: {n} item", "Vault exported: {n} items", &[])),
-                    Err(_) => w3.toast(t("Couldn't write the export file")),
+                    Ok(x) => {
+                        let done = crate::i18n::plural(x.items as i64, "Vault exported: {n} item", "Vault exported: {n} items", &[]);
+                        let missing = x.missing.len() + x.unnamed;
+                        if missing == 0 {
+                            w3.toast(&done);
+                            return;
+                        }
+                        let mut text = crate::i18n::plural(missing as i64, "{n} item can't be read, so it isn't in the file.", "{n} items can't be read, so they aren't in the file.", &[]);
+                        for n in x.missing.iter().take(10) {
+                            text.push_str(&format!("\n{n}"));
+                        }
+                        let d = adw::AlertDialog::new(Some(&done), Some(&text));
+                        d.add_responses(&[("ok", t("OK"))]);
+                        d.present(Some(w3.widget()));
+                    }
+                    Err(vault::ExportError::Shut) => w3.toast(t("The vault can't be opened now")),
+                    Err(vault::ExportError::Io) => w3.toast(t("Couldn't write the export file")),
                 }
             });
         };
@@ -411,6 +454,7 @@ fn import_password(win: &Window, file: std::path::PathBuf) {
                     import_password(&w2, file);
                 }
                 Err(ImportError::NotAnExport) => w2.toast(t("This isn't a GalleryCtrl vault export")),
+                Err(ImportError::Shut) => w2.toast(t("The vault can't be opened now")),
                 Err(ImportError::Io(_)) => w2.toast(t("Couldn't read the file")),
                 Ok(r) => {
                     let mut msg = crate::i18n::plural(r.added as i64, "{n} item added to the vault", "{n} items added to the vault", &[]);

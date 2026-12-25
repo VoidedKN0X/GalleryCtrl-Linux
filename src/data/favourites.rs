@@ -9,7 +9,7 @@ use crate::data::paths;
 
 static CACHE: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     paths::files_dir().join("favourites.json")
 }
 
@@ -18,7 +18,7 @@ pub fn all() -> HashSet<String> {
     if let Some(s) = c.as_ref() {
         return s.clone();
     }
-    let s: HashSet<String> = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let s: HashSet<String> = crate::intact::load(&path());
     *c = Some(s.clone());
     s
 }
@@ -26,7 +26,7 @@ pub fn all() -> HashSet<String> {
 fn save(s: HashSet<String>) {
     let mut v: Vec<&String> = s.iter().collect();
     v.sort();
-    let _ = paths::write_atomic(&path(), &serde_json::to_vec(&v).unwrap_or_default());
+    let _ = crate::intact::write(&path(), &serde_json::to_vec(&v).unwrap_or_default());
     *CACHE.lock().unwrap() = Some(s);
 }
 

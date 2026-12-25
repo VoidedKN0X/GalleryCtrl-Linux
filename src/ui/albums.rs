@@ -58,7 +58,7 @@ pub fn view(win: &Window) -> gtk::Widget {
             let w2 = w.clone();
             col.append(&collection_row("camera-video-symbolic", t("Videos"), Some(items.iter().filter(|i| i.is_video()).count()), move || w2.push(&album_page(&w2, Kind::Videos))));
             let w2 = w.clone();
-            col.append(&collection_row("system-lock-screen-symbolic", t("Vault"), Some(vault::entries().len()), move || crate::ui::vault_ui::open(&w2)));
+            col.append(&collection_row("system-lock-screen-symbolic", t("Vault"), (!vault::shut()).then(|| vault::entries().len()), move || crate::ui::vault_ui::open(&w2)));
             let w2 = w.clone();
             col.append(&collection_row("edit-copy-symbolic", t("Duplicates"), None, move || w2.push(&duplicates_page(&w2))));
             let w2 = w.clone();
