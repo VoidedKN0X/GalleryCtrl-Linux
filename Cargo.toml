@@ -1,6 +1,6 @@
 [package]
 name = "galleryctrl"
-version = "1.0.12"
+version = "1.0.13"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "GalleryCtrl for Linux phones: a private, offline gallery for your photos and videos, with an encrypted vault (GTK4/libadwaita)"

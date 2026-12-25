@@ -4,6 +4,14 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.13 (2026-12-25)
+
+Moving along a video could freeze the whole app: seen on a phone with 1.0.12 in two starts out of two, once with a tap on the bar and once while dragging it. With the repair the same video played on in all eleven starts, with taps, drags, a pause and closing it in the middle of a jump. Pause now also works while the video is still on its way to a new place, and a video in that moment is paused too once another app has been in front for a few seconds. If the phone's video decoder still gets stuck, the video is opened again at the wanted place; whether that helps then isn't known.
+
+Playing, pausing and closing a video no longer wait for the phone's sound service, so the window stays usable when that doesn't answer. (Not tried: a sound service that falls silent in the middle of a jump.) The keys of the PIN page stay in place while its text changes; at large text, taps could miss. Settings that can't be deleted after "Forgot PIN?" are told (going by the code).
+
+New: short vibrations on tabs, switches and PIN keys, and a firmer one for a wrong PIN and for holding a photo, in the same places as on Android. They follow the phone's own feedback setting. Fingerprint not tried.
+
 ## v1.0.12 (2026-12-25)
 
 Photos in the vault that were still on the phone but no longer shown come back. When 1.0.11 couldn't open the vault's list, it set that list aside and started a new one: the photos of the old list stayed in the vault, but you didn't see them. They are in the list again; a photo gets a made-up name when the old list can't be opened. The old list itself stays where it is. A settings file, favourites or lock record that is there but can't be opened is kept under another name and you are told once; it no longer counts as empty. When a delete from the vault fails, the photo stays and GalleryCtrl says so. When not everything could be deleted after "Forgot PIN?", the app lock stays on and says so. When the vault's key isn't in the keyring, the vault page says that nothing was deleted and what you can do. Seen on a Fairphone 6 with made-up photos: the photos coming back, deleting and restoring one of them, "Forgot PIN?" with a keyring that doesn't answer, and the page about the missing key (the key was taken out of a test keyring). A delete that is cut off or fails was only tried in automatic tests.
