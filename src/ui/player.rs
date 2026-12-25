@@ -34,6 +34,8 @@ struct Inner {
     /// this goes.
     hand: Option<Hand>,
     play: gtk::Button,
+    /// It was told to play. (While it's on its way to a new place, the player itself says "paused".)
+    plays: Cell<bool>,
     seek: gtk::Scale,
     time: gtk::Label,
     speed: Cell<f64>,
@@ -96,7 +98,7 @@ impl Player {
         root.append(&row);
         let frame_ms = fps.filter(|f| (1.0..=480.0).contains(f)).map(|f| (1000.0 / f) as u64).unwrap_or(33).max(1);
         let hand = pipeline.as_ref().and_then(Hand::new);
-        let inner = Rc::new(Inner { pipeline, hand, play, seek, time, speed: Cell::new(1.0), speed_button, frame_ms: Cell::new(frame_ms), seeking: Cell::new(false), ended: Cell::new(false), alive: Cell::new(true), tick: RefCell::new(None), bus: RefCell::new(None) });
+        let inner = Rc::new(Inner { pipeline, hand, play, plays: Cell::new(false), seek, time, speed: Cell::new(1.0), speed_button, frame_ms: Cell::new(frame_ms), seeking: Cell::new(false), ended: Cell::new(false), alive: Cell::new(true), tick: RefCell::new(None), bus: RefCell::new(None) });
         if inner.pipeline.is_none() {
             for w in [inner.play.clone().upcast::<gtk::Widget>(), back.clone().upcast(), fwd.clone().upcast(), inner.speed_button.clone().upcast()] {
                 w.set_sensitive(false);
@@ -147,9 +149,10 @@ impl Player {
                         if let Some(p) = &me.hand {
                             p.set_state(gst::State::Paused);
                         }
-                        me.play.set_icon_name("media-playback-start-symbolic");
+                        me.shows(false);
                     }
                     gst::MessageView::Error(_) => {
+                        me.shows(false);
                         me.play.set_sensitive(false);
                     }
                     _ => {}
@@ -176,10 +179,10 @@ impl Player {
         let Some(p) = &self.inner.hand else { return };
         if on {
             p.set_state(gst::State::Playing);
-            self.inner.play.set_icon_name("media-playback-pause-symbolic");
+            self.inner.shows(true);
         } else {
             p.set_state(gst::State::Paused);
-            self.inner.play.set_icon_name("media-playback-start-symbolic");
+            self.inner.shows(false);
         }
     }
 
@@ -197,20 +200,25 @@ impl Player {
 
 impl Inner {
     fn playing(&self) -> bool {
-        self.pipeline.as_ref().is_some_and(|p| p.current_state() == gst::State::Playing)
+        self.plays.get()
+    }
+
+    fn shows(&self, plays: bool) {
+        self.plays.set(plays);
+        self.play.set_icon_name(if plays { "media-playback-pause-symbolic" } else { "media-playback-start-symbolic" });
     }
 
     fn toggle(&self) {
         let Some(p) = &self.hand else { return };
         if self.playing() {
             p.set_state(gst::State::Paused);
-            self.play.set_icon_name("media-playback-start-symbolic");
+            self.shows(false);
         } else {
             if self.ended.replace(false) {
                 self.seek_ms(0, false);
             }
             p.set_state(gst::State::Playing);
-            self.play.set_icon_name("media-playback-pause-symbolic");
+            self.shows(true);
         }
     }
 
@@ -253,7 +261,7 @@ impl Inner {
         let at = self.position_now();
         if self.playing() {
             p.set_state(gst::State::Paused);
-            self.play.set_icon_name("media-playback-start-symbolic");
+            self.shows(false);
         }
         let (Some(pos), d) = (at, self.duration_ms().unwrap_or(u64::MAX)) else { return };
         let to = (pos as i64 + frames * self.frame_ms.get() as i64).clamp(0, d as i64) as u64;
