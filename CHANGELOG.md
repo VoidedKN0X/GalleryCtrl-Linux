@@ -4,6 +4,10 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.14 (2026-12-26)
+
+GalleryCtrl now says so when a favourite or a setting can't be saved, for example because the phone's storage is full. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with test pictures: a favourite that couldn't be saved and the same one saved afterwards, and the update from 1.0.13 with a PIN. The fingerprint part was tried with a stand-in reader, not with a real finger.
+
 ## v1.0.13 (2026-12-25)
 
 Moving along a video could freeze the whole app: seen on a phone with 1.0.12 in two starts out of two, once with a tap on the bar and once while dragging it. With the repair the same video played on in all eleven starts, with taps, drags, a pause and closing it in the middle of a jump. Pause now also works while the video is still on its way to a new place, and a video in that moment is paused too once another app has been in front for a few seconds. If the phone's video decoder still gets stuck, the video is opened again at the wanted place; whether that helps then isn't known.
