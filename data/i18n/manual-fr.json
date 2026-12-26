@@ -1,4 +1,5 @@
 {
+"Touch the fingerprint sensor": "Touchez le capteur d'empreintes",
 "Add a folder": "Ajouter un dossier",
 "Another app opens photos now. Tap to use GalleryCtrl": "Une autre app ouvre les photos. Touchez pour utiliser GalleryCtrl",
 "Another app opens videos now. Tap to use GalleryCtrl": "Une autre app ouvre les vidéos. Touchez pour utiliser GalleryCtrl",
@@ -56,5 +57,6 @@
 "{n} items can't be read, so they aren't in the file.": "{n} éléments ne peuvent pas être lus, ils ne sont donc pas dans le fichier.",
 "The vault can't be opened now, so nothing was moved. Everything is still in your library.": "Le coffre ne peut pas être ouvert pour l'instant, rien n'a donc été déplacé. Tout est encore dans votre bibliothèque.",
 "The vault's key isn't there": "La clé du coffre n'est pas là",
-"This phone's keyring answered, but it didn't have the key of this vault. That can be for a while only. Nothing was deleted.\n\nClose GalleryCtrl, restart the phone and look here again. If the vault opens then, export it at once.\n\nIf the key stays away, nobody can open this vault any more. To start again with an empty one, turn the app lock on and use \"Forgot PIN?\" on its page: that deletes this vault for good.": "Le trousseau de ce téléphone a répondu, mais il n'avait pas la clé de ce coffre. Cela peut être passager. Rien n'a été supprimé.\n\nFermez GalleryCtrl, redémarrez le téléphone et regardez de nouveau ici. Si le coffre s'ouvre alors, exportez-le tout de suite.\n\nSi la clé ne revient pas, plus personne ne peut ouvrir ce coffre. Pour recommencer avec un coffre vide, activez le verrouillage de l'appli et utilisez « Code oublié ? » sur sa page : cela supprime définitivement ce coffre."
+"This phone's keyring answered, but it didn't have the key of this vault. That can be for a while only. Nothing was deleted.\n\nClose GalleryCtrl, restart the phone and look here again. If the vault opens then, export it at once.\n\nIf the key stays away, nobody can open this vault any more. To start again with an empty one, turn the app lock on and use \"Forgot PIN?\" on its page: that deletes this vault for good.": "Le trousseau de ce téléphone a répondu, mais il n'avait pas la clé de ce coffre. Cela peut être passager. Rien n'a été supprimé.\n\nFermez GalleryCtrl, redémarrez le téléphone et regardez de nouveau ici. Si le coffre s'ouvre alors, exportez-le tout de suite.\n\nSi la clé ne revient pas, plus personne ne peut ouvrir ce coffre. Pour recommencer avec un coffre vide, activez le verrouillage de l'appli et utilisez « Code oublié ? » sur sa page : cela supprime définitivement ce coffre.",
+"This couldn't be saved. Is this phone's storage full?": "Cela n'a pas pu être enregistré. Le stockage de ce téléphone est-il plein ?"
 }

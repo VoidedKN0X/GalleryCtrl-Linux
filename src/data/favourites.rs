@@ -26,7 +26,7 @@ pub fn all() -> HashSet<String> {
 fn save(s: HashSet<String>) {
     let mut v: Vec<&String> = s.iter().collect();
     v.sort();
-    let _ = crate::intact::write(&path(), &serde_json::to_vec(&v).unwrap_or_default());
+    crate::saved::json(&v, |b| crate::intact::write(&path(), b));
     *CACHE.lock().unwrap() = Some(s);
 }
 

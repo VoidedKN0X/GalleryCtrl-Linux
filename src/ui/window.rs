@@ -161,11 +161,20 @@ impl Window {
 
     /// Then says what couldn't be read, once.
     fn load_vault(&self) {
+        let me = self.clone();
+        crate::saved::on_failure(move || {
+            let now = me.widget().is_visible() && !(lock::enabled() && !lock::is_open());
+            if now {
+                me.toast(crate::i18n::t("This couldn't be saved. Is this phone's storage full?"));
+            }
+            now
+        });
         let win = self.0.win.clone();
         crate::rt::spawn_local(async move {
             crate::rt::thread(crate::media::vault::load).await;
             crate::data::favourites::all();
             tell_unreadable(&win);
+            crate::saved::later();
         });
     }
 
