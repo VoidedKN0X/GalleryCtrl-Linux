@@ -105,6 +105,9 @@ Part of the Ctrl series by VKNXWorks.
   pill with its name; row icons sit in small tiles, switches are one solid accent with a white knob and
   tick when flipped, pushed screens have a square back button, and the tabs move to the header on wide
   screens. Text uses the phone's own fonts (its monospace font for labels and numbers)
+- **Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one when you
+  hold a photo or an album and after a wrong PIN. They follow the phone's own feedback setting
+  (feedbackd): on silent nothing vibrates. The app has no switch of its own for them.
 - A hidden easter egg
 
 ## Install
