@@ -95,6 +95,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.15" date="2026-12-27">
+      <description>
+        <p>Saving your settings over an older file replaces it only when the new one is complete. If you unlock with your finger, the app asks for your PIN once after this update; after that only the fingers enrolled at that moment open it, and a finger added later asks for the PIN first. If the app locks while you change your PIN or turn the lock off, that ends and nothing is changed behind it; when you leave Settings during the question for your finger, the reader is given back. At large text the headings of the days, the storage page, the duplicates page, the PIN page and the buttons fit the screen. A small file that says it has thousands of millions of pixels took all of the phone's memory and closed the app; photos above 110 megapixels are now left closed, with a sentence instead of the picture. A photo or video that is damaged says so too, instead of staying black, and so does a file no app on the phone opens. A download that gets its real name when it is finished shows up at once. The password for a vault export can be typed right away. Taps and double taps work on a photo you zoomed in on. Renaming says the right reason when a folder can't be changed, and at large text the bar for selected photos fits the screen. Tried on a PC with the phone's system, with made-up photos and a stand-in for the fingerprint reader, in English, Dutch, German and French; on a Fairphone 6: the update from 1.0.14 with its PIN and stand-in finger, a restart, the vault with PIN and finger, scrolling through 420 photos, a download that is renamed, damaged photos and a damaged video, zooming, the duplicates page, saving settings over an older file, and saving with no room left; a real finger was not tried.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.15</url>
+    </release>
     <release version="1.0.14" date="2026-12-26">
       <description>
         <p>GalleryCtrl now says so when a favourite or a setting can't be saved, for example because the phone's storage is full. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with test pictures: a favourite that couldn't be saved and the same one saved afterwards, and the update from 1.0.13 with a PIN. The fingerprint part was tried with a stand-in reader, not with a real finger.</p>
