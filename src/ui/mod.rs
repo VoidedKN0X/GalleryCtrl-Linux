@@ -6,6 +6,7 @@ pub mod blurbar;
 #[cfg(feature = "testhooks")]
 pub mod frametest;
 pub mod grid;
+pub mod fit;
 pub mod home;
 pub mod cover;
 pub mod covered;

@@ -246,7 +246,7 @@ fn backup_group(win: &Window, col: &gtk::Box) {
             let now = glib::DateTime::now_local().ok().and_then(|d| d.format_iso8601().ok()).map(|s| s.to_string()).unwrap_or_default();
             let items = library::items();
             let text = backup::export(&settings::load(), &|id| items.iter().find(|i| i.album_id == id).map(|i| i.album.clone()), &now);
-            let ok = file.path().is_some_and(|p| std::fs::write(p, text).is_ok());
+            let ok = file.path().is_some_and(|p| crate::data::save_as::write(&p, text.as_bytes()).is_ok());
             w2.toast(if ok { t("Settings saved") } else { t("Couldn't save the file") });
         });
     }));
@@ -323,8 +323,8 @@ fn privacy_group(win: &Window, col: &gtk::Box, s: &settings::Settings) {
                     return;
                 }
                 // (Left without the PIN: this page is built again, with the row off.)
-                let (w2, at) = (w.clone(), lock::locks());
-                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move || {
+                let w2 = w.clone();
+                crate::ui::lock::before_fingerprint(&w, std::rc::Rc::new(move |at| {
                     if lock::locks() != at {
                         return;
                     }
@@ -332,7 +332,7 @@ fn privacy_group(win: &Window, col: &gtk::Box, s: &settings::Settings) {
                     let w = w2.clone();
                     w.toast(t("Touch the fingerprint sensor"));
                     rt::spawn_local(async move {
-                        let ok = lock::verify_fingerprint_since(at).await && rt::run(lock::enable_fingerprint()).await;
+                        let ok = crate::ui::lock::turn_on_fingerprint(&w, at).await;
                         if lock::locks() != at {
                             return;
                         }
@@ -348,7 +348,7 @@ fn privacy_group(win: &Window, col: &gtk::Box, s: &settings::Settings) {
             let fp2 = fp.clone();
             fp.set_sensitive(false);
             rt::spawn_local(async move {
-                let have = lock::fingerprint_available().await;
+                let have = crate::data::fprint::available().await;
                 fp2.set_sensitive(have);
                 if !have {
                     fp2.set_subtitle(t("Set up a fingerprint on this phone first"));

@@ -342,6 +342,11 @@ pub fn duplicates_page(win: &Window) -> adw::NavigationPage {
                 }
                 for g in groups {
                     let head = hbox(8);
+                    // (Large text: the button goes below, beside it the words broke.)
+                    if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304 * 5 / 4) {
+                        head.set_orientation(gtk::Orientation::Vertical);
+                        head.set_margin_bottom(8);
+                    }
                     head.set_margin_start(16);
                     head.set_margin_end(16);
                     head.set_margin_top(14);
@@ -439,18 +444,21 @@ pub fn storage_page(win: &Window) -> adw::NavigationPage {
             let s = storage::of(&items);
             let space = library::roots().first().and_then(|r| storage::space(r)).or_else(|| storage::space(&glib::home_dir()));
             let tiles = gtk::Grid::builder().column_homogeneous(true).column_spacing(10).row_spacing(10).margin_start(16).margin_end(16).margin_top(8).build();
-            tiles.attach(&stat_tile(t("LIBRARY"), &util::size(s.total_bytes), Some(&plural(s.total_count as i64, "{n} item", "{n} items", &[]))), 0, 0, 1, 1);
-            tiles.attach(&match space {
+            // (Large text: below each other, or the long words make the page wider than the screen.)
+            let columns = if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304 * 5 / 4) { 1 } else { 2 };
+            let tile = |w: &gtk::Box, n: i32| tiles.attach(w, n % columns, n / columns, 1, 1);
+            tile(&stat_tile(t("LIBRARY"), &util::size(s.total_bytes), Some(&plural(s.total_count as i64, "{n} item", "{n} items", &[]))), 0);
+            tile(&match space {
                 Some((free, total)) => stat_tile(t("FREE ON PHONE"), &util::size(free), Some(&f("of {x}", &[("x", &util::size(total))]))),
                 None => stat_tile(t("FREE ON PHONE"), "—", None),
-            }, 1, 0, 1, 1);
-            tiles.attach(&stat_tile(t("PHOTOS"), &util::size(s.photo_bytes), Some(&plural(s.photo_count as i64, "{n} item", "{n} items", &[]))), 0, 1, 1, 1);
-            tiles.attach(&stat_tile(t("VIDEOS"), &util::size(s.video_bytes), Some(&plural(s.video_count as i64, "{n} item", "{n} items", &[]))), 1, 1, 1, 1);
+            }, 1);
+            tile(&stat_tile(t("PHOTOS"), &util::size(s.photo_bytes), Some(&plural(s.photo_count as i64, "{n} item", "{n} items", &[]))), 2);
+            tile(&stat_tile(t("VIDEOS"), &util::size(s.video_bytes), Some(&plural(s.video_count as i64, "{n} item", "{n} items", &[]))), 3);
             let v = vault::entries();
             let vb: u64 = v.iter().map(|e| e.size).sum();
-            tiles.attach(&stat_tile(t("Vault").to_uppercase().as_str(), &util::size(vb), Some(&plural(v.len() as i64, "{n} item", "{n} items", &[]))), 0, 2, 1, 1);
+            tile(&stat_tile(t("Vault").to_uppercase().as_str(), &util::size(vb), Some(&plural(v.len() as i64, "{n} item", "{n} items", &[]))), 4);
             let share = space.filter(|(free, total)| total > free).map(|(free, total)| (s.total_bytes as f64 * 100.0 / (total - free) as f64).clamp(0.0, 100.0));
-            tiles.attach(&stat_tile(t("OF USED SPACE"), &share.map(|x| format!("{x:.0}%")).unwrap_or_else(|| "—".into()), Some(t("taken by the library"))), 1, 2, 1, 1);
+            tile(&stat_tile(t("OF USED SPACE"), &share.map(|x| format!("{x:.0}%")).unwrap_or_else(|| "—".into()), Some(t("taken by the library"))), 5);
             col.append(&tiles);
             let section = |text: &str| {
                 let l = ctrl_label(text);

@@ -299,6 +299,7 @@ pub fn square_button(icon_name: &str, tooltip: &str, on: impl Fn() + 'static) ->
 pub fn wide_button(icon_name: &str, text: &str, accent: bool, on: impl Fn() + 'static) -> gtk::Button {
     let content = adw::ButtonContent::builder().icon_name(icon_name).label(text).build();
     let b = gtk::Button::builder().child(&content).css_classes([if accent { "accent-button" } else { "outline-button" }]).build();
+    crate::ui::fit::button(&b);
     b.connect_clicked(move |_| on());
     b
 }

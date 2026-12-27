@@ -408,7 +408,7 @@ impl Inner {
                 vec![]
             }
             Row::Header(text) => {
-                let l = gtk::Label::builder().label(text).xalign(0.0).css_classes(["day-heading"]).build();
+                let l = gtk::Label::builder().label(text).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["day-heading"]).build();
                 b.append(&l);
                 vec![]
             }
