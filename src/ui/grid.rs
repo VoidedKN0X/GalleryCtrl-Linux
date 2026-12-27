@@ -290,7 +290,8 @@ fn build_bar(me: &Rc<Inner>) {
             f(&me.win, items, done);
         }
     };
-    let b = &me.bar;
+    let b = hbox(4);
+    b.set_halign(gtk::Align::Center);
     b.append(&square_button("send-to-symbolic", t("Share"), act(|w, i, _| crate::ui::actions::share(w, &i))));
     b.append(&square_button("emblem-favorite-symbolic", t("Favourite"), act(|_, i, _| crate::ui::actions::toggle_favourite(&i))));
     b.append(&square_button("system-lock-screen-symbolic", t("Move to vault"), act(|w, i, done| {
@@ -299,6 +300,7 @@ fn build_bar(me: &Rc<Inner>) {
     })));
     b.append(&square_button("user-trash-symbolic", t("Delete"), act(|w, i, done| crate::ui::actions::delete(w, i, done))));
     b.append(&square_button("view-more-symbolic", t("More"), act(|w, i, done| crate::ui::actions::more_sheet(w, i, done))));
+    me.bar.append(&b);
 }
 
 impl Inner {
@@ -314,6 +316,11 @@ impl Inner {
         if matches!(self.mode, Mode::Library) {
             self.bar.set_visible(n > 0);
             self.bar_label.set_label(&plural(n as i64, "{n} selected", "{n} selected", &[]));
+            // Large text: the words stand above the buttons when there is no room beside them.
+            self.bar.set_orientation(gtk::Orientation::Horizontal);
+            if n > 0 && self.bar.measure(gtk::Orientation::Horizontal, -1).0 > self.scroller.width() {
+                self.bar.set_orientation(gtk::Orientation::Vertical);
+            }
         }
         if !changed.is_empty() {
             self.redraw(&changed);
@@ -702,6 +709,14 @@ impl Grid {
     }
 }
 
+/// In place of a picture that can't be shown.
+pub fn no_picture() -> gtk::Image {
+    let i = icon("image-x-generic-symbolic", 24, &["dim-label"]);
+    i.set_halign(gtk::Align::Center);
+    i.set_valign(gtk::Align::Center);
+    i
+}
+
 /// A square thumbnail: the picture, a play badge with the length for videos, a heart for
 /// favourites and a check mark when selected (Thumb).
 pub fn thumb_tile(item: &MediaItem, px: u32, selected: bool) -> (crate::ui::square::Square, Arc<AtomicBool>) {
@@ -739,6 +754,11 @@ pub fn thumb_tile(item: &MediaItem, px: u32, selected: bool) -> (crate::ui::squa
     }
     let flag = Arc::new(AtomicBool::new(false));
     let p2 = pic.clone();
-    thumbs::request(item, px, flag.clone(), move |t| p2.set_paintable(Some(&t)));
+    let (ow, video) = (o.downgrade(), item.is_video());
+    thumbs::request(item, px, flag.clone(), move |t| match (t, ow.upgrade()) {
+        // Not an empty square for ever: a photo that is damaged or too large.
+        (None, Some(o)) if !video => o.add_overlay(&no_picture()),
+        (t, _) => p2.set_paintable(t.as_ref()),
+    });
     (crate::ui::square::Square::new(&o), flag)
 }

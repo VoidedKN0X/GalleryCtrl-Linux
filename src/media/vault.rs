@@ -989,6 +989,7 @@ mod tests {
         use crate::media::vaultexport::ImportError;
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         *ENTRIES.lock().unwrap() = None;
+        DAMAGED.store(0, Ordering::SeqCst);
         let tmp = std::env::temp_dir().join(format!("gc-vault-export-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();

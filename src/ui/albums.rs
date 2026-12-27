@@ -481,7 +481,7 @@ pub fn storage_page(win: &Window) -> adw::NavigationPage {
                 let h = hbox(12);
                 let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).width_request(52).height_request(52).css_classes(["small-thumb"]).build();
                 let p2 = pic.clone();
-                thumbs::request(item, 128, Arc::new(AtomicBool::new(false)), move |t| p2.set_paintable(Some(&t)));
+                thumbs::request(item, 128, Arc::new(AtomicBool::new(false)), move |t| p2.set_paintable(t.as_ref()));
                 h.append(&pic);
                 let names = vbox(2);
                 names.set_hexpand(true);

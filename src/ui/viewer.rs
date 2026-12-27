@@ -396,7 +396,7 @@ impl Viewer {
                 pic.set_paintable(Some(&t));
             } else {
                 let p2 = pic.clone();
-                thumbs::request(item, 512, Arc::new(AtomicBool::new(false)), move |t| p2.set_paintable(Some(&t)));
+                thumbs::request(item, 512, Arc::new(AtomicBool::new(false)), move |t| p2.set_paintable(t.as_ref()));
             }
             o.set_child(Some(&pic));
             Rc::new(Page { widget: o, zoom: None, hires: Cell::new(false), playing: Rc::new(Cell::new(false)), player: RefCell::new(None) })
@@ -421,14 +421,19 @@ impl Viewer {
             let page = Rc::new(Page { widget: o, zoom: Some(z.clone()), hires: Cell::new(false), playing: Rc::new(Cell::new(false)), player: RefCell::new(None) });
             // Decoded at screen size, then sharper once zoomed in.
             let edge = screen_edge(&self.win);
-            load_into(&z, item.path.clone(), edge);
+            let ow = page.widget.downgrade();
+            load_into(&z, item.path.clone(), edge, move || {
+                if let Some(o) = ow.upgrade() {
+                    o.add_overlay(&cant_show());
+                }
+            });
             let (pw, path, vw) = (Rc::downgrade(&page), item.path.clone(), Rc::downgrade(self));
             z.connect_zoom(move |s| {
                 let (Some(p), Some(v)) = (pw.upgrade(), vw.upgrade()) else { return };
                 v.pager.set_locked(s > 1.0);
                 if s > 1.5 && !p.hires.replace(true) {
                     if let Some(z) = &p.zoom {
-                        load_into(z, path.clone(), (edge * 3).min(12_000));
+                        load_into(z, path.clone(), (edge * 3).min(12_000), || ());
                     }
                 }
             });
@@ -569,13 +574,21 @@ impl Viewer {
     }
 }
 
-/// Decodes [path] at [edge] on a thread and shows it (keeping what's there until it's ready).
-fn load_into(z: &ZoomView, path: PathBuf, edge: u32) {
+/// Said in place of a photo that doesn't open (taps go through it).
+pub fn cant_show() -> gtk::Label {
+    let text = t("This photo can't be shown: it's damaged, has too many pixels, or is of a kind this phone can't open. The file is kept.");
+    gtk::Label::builder().label(text).wrap(true).justify(gtk::Justification::Center).halign(gtk::Align::Center).valign(gtk::Align::Center).margin_start(32).margin_end(32).can_target(false).css_classes(["cant-show"]).build()
+}
+
+/// Decodes [path] at [edge] on a thread and shows it (keeping what's there until it's ready); [failed] when it can't.
+fn load_into(z: &ZoomView, path: PathBuf, edge: u32, failed: impl FnOnce() + 'static) {
     let zw = z.downgrade();
     rt::spawn_local(async move {
         let t = rt::thread(move || decode::load(decode::Source::File(&path), edge).ok()).await;
-        if let (Some(t), Some(z)) = (t, zw.upgrade()) {
-            z.set_paintable(Some(&t));
+        match (t, zw.upgrade()) {
+            (Some(t), Some(z)) => z.set_paintable(Some(&t)),
+            (None, _) => failed(),
+            _ => {}
         }
     });
 }

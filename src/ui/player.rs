@@ -54,7 +54,10 @@ impl Player {
         root.set_vexpand(true);
         root.set_valign(gtk::Align::Fill);
         let picture = gtk::Picture::builder().vexpand(true).content_fit(gtk::ContentFit::Contain).build();
-        root.append(&picture);
+        let words = gtk::Label::builder().label(t("This video can't be played: it's damaged, or of a kind this phone can't play. The file is kept.")).wrap(true).justify(gtk::Justification::Center).halign(gtk::Align::Center).valign(gtk::Align::Center).margin_start(32).margin_end(32).can_target(false).visible(false).css_classes(["cant-show"]).build();
+        let over = gtk::Overlay::builder().child(&picture).hexpand(true).vexpand(true).build();
+        over.add_overlay(&words);
+        root.append(&over);
         let pipeline = video::playbin(&src);
         if let Some(pb) = &pipeline {
             match gst::ElementFactory::make("gtk4paintablesink").build() {
@@ -100,6 +103,7 @@ impl Player {
         let hand = pipeline.as_ref().and_then(Hand::new);
         let inner = Rc::new(Inner { pipeline, hand, play, plays: Cell::new(false), seek, time, speed: Cell::new(1.0), speed_button, frame_ms: Cell::new(frame_ms), seeking: Cell::new(false), ended: Cell::new(false), alive: Cell::new(true), tick: RefCell::new(None), bus: RefCell::new(None) });
         if inner.pipeline.is_none() {
+            words.set_visible(true);
             for w in [inner.play.clone().upcast::<gtk::Widget>(), back.clone().upcast(), fwd.clone().upcast(), inner.speed_button.clone().upcast()] {
                 w.set_sensitive(false);
             }
@@ -154,6 +158,7 @@ impl Player {
                     gst::MessageView::Error(_) => {
                         me.shows(false);
                         me.play.set_sensitive(false);
+                        words.set_visible(true);
                     }
                     _ => {}
                 }

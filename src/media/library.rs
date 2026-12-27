@@ -358,10 +358,12 @@ fn watch(dirs: Vec<PathBuf>) {
         }
         for d in dirs {
             if let Ok(mon) = gio::File::for_path(&d).monitor_directory(gio::FileMonitorFlags::WATCH_MOVES, gio::Cancellable::NONE) {
-                mon.connect_changed(|_, f, _, ev| {
+                mon.connect_changed(|_, f, to, ev| {
                     if matches!(ev, gio::FileMonitorEvent::ChangesDoneHint | gio::FileMonitorEvent::Created | gio::FileMonitorEvent::Deleted | gio::FileMonitorEvent::MovedIn | gio::FileMonitorEvent::MovedOut | gio::FileMonitorEvent::Renamed) {
                         // Our own thumbnails and temporary files don't count.
-                        if f.basename().is_some_and(|n| n.to_string_lossy().starts_with('.')) {
+                        // (A download often ends as a hidden name that gets its real one: `to`.)
+                        let hidden = |f: &gio::File| f.basename().is_some_and(|n| n.to_string_lossy().starts_with('.'));
+                        if hidden(f) && to.is_none_or(hidden) {
                             return;
                         }
                         changed();

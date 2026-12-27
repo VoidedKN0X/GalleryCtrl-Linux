@@ -27,7 +27,7 @@ pub fn share(win: &Window, items: &[MediaItem]) {
     let cb = move |r: Result<(), glib::Error>| {
         if let Err(e) = r {
             if !e.matches(gtk::DialogError::Dismissed) && !e.matches(gtk::DialogError::Cancelled) {
-                w.toast(e.message());
+                w.toast(t("No app on this phone could open this."));
             }
         }
     };
@@ -289,7 +289,11 @@ pub fn rename(win: &Window, item: MediaItem, done: Rc<dyn Fn()>) {
         }
         let r = edits::rename(&item.path, &new);
         library::reload();
-        w.toast(if r.is_ok() { t("Renamed") } else { t("Couldn't rename it. Is there already a file with that name?") });
+        w.toast(match &r {
+            Ok(_) => t("Renamed"),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => t("Couldn't rename it. Is there already a file with that name?"),
+            Err(_) => t("Couldn't rename it: it can't be changed there."),
+        });
         if r.is_ok() {
             done();
         }
@@ -344,7 +348,7 @@ pub fn edit(win: &Window, path: &Path) {
     launcher.launch(Some(win.widget()), gio::Cancellable::NONE, move |r| {
         if let Err(e) = r {
             if !e.matches(gtk::DialogError::Dismissed) && !e.matches(gtk::DialogError::Cancelled) {
-                w.toast(e.message());
+                w.toast(t("No app on this phone could open this."));
             }
         }
     });

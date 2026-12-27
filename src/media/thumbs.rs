@@ -350,12 +350,13 @@ fn remember(k: (u64, u32), t: &gdk::Texture) {
 
 /// Asks for a thumbnail (main thread); [on] runs on the main thread when it's there. Cancelled
 /// when [cancel] is set before a loader gets to it.
-pub fn request(item: &MediaItem, px: u32, cancel: Arc<AtomicBool>, on: impl FnOnce(gdk::Texture) + 'static) {
+pub fn request(item: &MediaItem, px: u32, cancel: Arc<AtomicBool>, on: impl FnOnce(Option<gdk::Texture>) + 'static) {
     if let Some(t) = cached(item, px) {
-        on(t);
+        on(Some(t));
         return;
     }
     if MEM.with(|m| m.borrow().failed.contains(&(item.id, item.mtime))) {
+        on(None);
         return;
     }
     let (tx, rx) = async_channel::bounded::<Option<gdk::Texture>>(1);
@@ -368,11 +369,12 @@ pub fn request(item: &MediaItem, px: u32, cancel: Arc<AtomicBool>, on: impl FnOn
             Ok(Some(t)) => {
                 remember(k, &t);
                 if !cancel.load(Ordering::Relaxed) {
-                    on(t);
+                    on(Some(t));
                 }
             }
             Ok(None) if !cancel.load(Ordering::Relaxed) => {
                 MEM.with(|m| m.borrow_mut().failed.insert((id, mtime)));
+                on(None);
             }
             _ => {}
         }

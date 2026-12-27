@@ -104,12 +104,14 @@ fn page(win: &Window) -> adw::NavigationPage {
                 if let Some(t) = thumbs.borrow().get(&e.id) {
                     pic.set_paintable(Some(t));
                 } else {
-                    let (e2, p2, th) = (e.clone(), pic.clone(), thumbs.clone());
+                    let (e2, p2, th, ow) = (e.clone(), pic.clone(), thumbs.clone(), o.downgrade());
                     rt::spawn_local(async move {
-                        let id = e2.id.clone();
+                        let (id, video) = (e2.id.clone(), e2.is_video());
                         if let Some(t) = rt::thread(move || vault::thumbnail(&e2)).await {
                             p2.set_paintable(Some(&t));
                             th.borrow_mut().insert(id, t);
+                        } else if let (false, Some(o)) = (video, ow.upgrade()) {
+                            o.add_overlay(&crate::ui::grid::no_picture());
                         }
                     });
                 }
@@ -199,8 +201,13 @@ fn viewer(win: &Window, e: VaultEntry) {
             let animated = mime::might_animate(&e2.mime);
             let r = rt::thread(move || (vault::image(&e2, 4096), if animated { vault::bytes(&e2) } else { None })).await;
             let Some(z) = zw.upgrade() else { return };
-            if let Some(t) = r.0 {
-                z.set_paintable(Some(&t));
+            match r.0 {
+                Some(t) => z.set_paintable(Some(&t)),
+                None => {
+                    if let Some(o) = z.parent().and_downcast::<gtk::Overlay>() {
+                        o.add_overlay(&crate::ui::viewer::cant_show());
+                    }
+                }
             }
             if let Some(b) = r.1 {
                 crate::ui::viewer::run_animation(&z, crate::media::decode::animate(None, Some(b)), pl2);
@@ -330,6 +337,7 @@ fn export(win: &Window) {
     let pw = password_row(t("Password"));
     let again = password_row(t("Password again"));
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
+    let first = pw.clone();
     list.append(&pw);
     list.append(&again);
     let note = label("", &["caption", "dim-label"]);
@@ -416,11 +424,13 @@ fn export(win: &Window) {
     });
     auto_respond(&d);
     d.present(Some(win.widget()));
+    first.grab_focus();
 }
 
 fn import_password(win: &Window, file: std::path::PathBuf) {
     let pw = password_row(t("Password"));
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
+    let first = pw.clone();
     list.append(&pw);
     let d = adw::AlertDialog::new(Some(t("Bring in a vault export")), Some(t("Enter the password this export was made with.")));
     d.set_extra_child(Some(&list));
@@ -471,4 +481,5 @@ fn import_password(win: &Window, file: std::path::PathBuf) {
     });
     auto_respond(&d);
     d.present(Some(win.widget()));
+    first.grab_focus();
 }

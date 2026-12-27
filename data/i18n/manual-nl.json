@@ -1,4 +1,8 @@
 {
+"Couldn't rename it: it can't be changed there.": "De naam kon niet gewijzigd worden: het bestand kan daar niet aangepast worden.",
+"No app on this phone could open this.": "Geen app op deze telefoon kon dit openen.",
+"This photo can't be shown: it's damaged, has too many pixels, or is of a kind this phone can't open. The file is kept.": "Deze foto kan niet getoond worden: ze is beschadigd, heeft te veel pixels, of is van een soort die deze telefoon niet kan openen. Het bestand blijft bewaard.",
+"This video can't be played: it's damaged, or of a kind this phone can't play. The file is kept.": "Deze video kan niet worden afgespeeld: ze is beschadigd, of van een soort die deze telefoon niet kan afspelen. Het bestand blijft bewaard.",
 "Touch the fingerprint sensor": "Raak de vingerafdruksensor aan",
 "Add a folder": "Map toevoegen",
 "Another app opens photos now. Tap to use GalleryCtrl": "Nu opent een andere app foto's. Tik om GalleryCtrl te gebruiken",

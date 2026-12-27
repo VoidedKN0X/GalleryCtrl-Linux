@@ -6,8 +6,12 @@
 
 use std::ffi::c_void;
 use std::path::Path;
+use std::sync::{Condvar, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use gtk::{gdk, gio, glib};
+
+use crate::picsize;
 use glib::translate::*;
 
 #[link(name = "glycin-2")]
@@ -105,6 +109,63 @@ fn to_frame(f: &Obj) -> Result<Frame, String> {
 
 use gtk::prelude::*;
 
+/// The pixels being decoded at this moment. A decoder takes about 14 bytes for each: two photos of 50 megapixels go
+/// at once, a larger one alone, and any number of small ones. In the order they came, so a large one gets its turn too.
+struct Work {
+    pixels: u64,
+    /// The number the next one gets, and the number that may start now.
+    last: u64,
+    now: u64,
+    /// When one last started, ended or gave up.
+    moved: Option<Instant>,
+}
+struct Share(Mutex<Work>, Condvar);
+static AT_WORK: Share = Share::new();
+const TOGETHER: u64 = 110_000_000;
+/// So long may nothing move before the first in line gives up: a decoder can hang, on a file whose server went away in
+/// the middle of it, and keeps its part then.
+const PATIENCE: Duration = Duration::from_secs(20);
+
+/// A part of the share, given back when this goes.
+struct Room<'a>(&'a Share, u64);
+
+impl Share {
+    const fn new() -> Share {
+        Share(Mutex::new(Work { pixels: 0, last: 0, now: 0, moved: None }), Condvar::new())
+    }
+    fn take(&self, w: u32, h: u32, patience: Duration) -> Option<Room<'_>> {
+        let px = w as u64 * h as u64;
+        let came = Instant::now();
+        let mut at = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mine = at.last;
+        at.last += 1;
+        loop {
+            let first = at.now == mine;
+            let fits = at.pixels == 0 || at.pixels + px <= TOGETHER;
+            let still = at.moved.map_or(came, |m| m.max(came)).elapsed();
+            if first && (fits || still >= patience) {
+                at.now += 1;
+                at.moved = Some(Instant::now());
+                if fits {
+                    at.pixels += px;
+                }
+                self.1.notify_all();
+                return fits.then(|| Room(self, px));
+            }
+            let wait = patience.saturating_sub(still).max(Duration::from_millis(20));
+            at = self.1.wait_timeout(at, wait).unwrap_or_else(PoisonError::into_inner).0;
+        }
+    }
+}
+impl Drop for Room<'_> {
+    fn drop(&mut self) {
+        let mut at = self.0.0.lock().unwrap_or_else(PoisonError::into_inner);
+        at.pixels -= self.1;
+        at.moved = Some(Instant::now());
+        self.0.1.notify_all();
+    }
+}
+
 impl Image {
     /// Upright size.
     pub fn size(&self) -> (u32, u32) {
@@ -113,6 +174,12 @@ impl Image {
     /// The first frame, at most [max_edge] pixels on its longer side (0: full size).
     pub fn frame(&self, max_edge: u32) -> Result<Frame, String> {
         let (w, h) = self.size();
+        // A small file can say it is 60000 by 60000: decoding that took more memory than the phone has, and what was
+        // open was ended with the app.
+        if !picsize::fits(w, h, picsize::OWN) {
+            return Err(format!("{w} by {h} pixels is too large"));
+        }
+        let _room = AT_WORK.take(w, h, PATIENCE).ok_or("another picture takes too long")?;
         let req = Obj(unsafe { gly_frame_request_new() });
         if max_edge > 0 && w.max(h) > max_edge {
             let s = max_edge as f64 / w.max(h) as f64;
@@ -131,6 +198,12 @@ impl Image {
     }
     /// The next frame of an animation (loops at the end).
     pub fn next(&self) -> Result<Frame, String> {
+        let (w, h) = self.size();
+        // (Frames are kept at full size, a few at a time.)
+        if !picsize::fits(w, h, picsize::SENT) {
+            return Err(format!("{w} by {h} pixels is too large"));
+        }
+        let _room = AT_WORK.take(w, h, PATIENCE).ok_or("another picture takes too long")?;
         let mut err = std::ptr::null_mut();
         let f = check(unsafe { gly_image_next_frame(self.img.0, &mut err) }, err)?;
         to_frame(&f)
@@ -289,5 +362,58 @@ mod tests {
         // A camera photo's size down to a grid tile.
         let (_, ow, oh) = shrink_rgba(&vec![9u8; 4200 * 4 * 3120], 4200, 3120, 16800, 256);
         assert_eq!((ow, oh), (256, 190));
+    }
+}
+
+#[cfg(test)]
+mod room_test {
+    use super::*;
+
+    /// Never more than fits at once, everyone gets a turn, and all of it comes back, also from a decoder that fell over.
+    #[test]
+    fn room_is_shared() {
+        use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
+        static NOW: AtomicU64 = AtomicU64::new(0);
+        static MOST: AtomicU64 = AtomicU64::new(0);
+        static ALL: Share = Share::new();
+        let long = Duration::from_secs(60);
+        let all: Vec<_> = (0..60u32)
+            .map(|i| {
+                std::thread::spawn(move || {
+                    let h = [12_000, 50_000, 100_000, 1_000][i as usize % 4];
+                    let _room = ALL.take(1000, h, long).unwrap();
+                    let n = NOW.fetch_add(h as u64 * 1000, SeqCst) + h as u64 * 1000;
+                    MOST.fetch_max(n, SeqCst);
+                    std::thread::sleep(std::time::Duration::from_millis(3));
+                    NOW.fetch_sub(h as u64 * 1000, SeqCst);
+                    if i == 7 {
+                        panic!("a decoder that falls over");
+                    }
+                })
+            })
+            .collect();
+        assert_eq!(all.into_iter().filter_map(|t| t.join().err()).count(), 1);
+        assert!(MOST.load(SeqCst) <= TOGETHER);
+        // One larger than all of it still goes, alone.
+        drop(ALL.take(20_000, 20_000, long).unwrap());
+    }
+
+    /// One that hangs keeps its part; a large one behind it gives up after a while, and those behind that go on.
+    #[test]
+    fn one_that_hangs_holds_up_nobody_for_long() {
+        static ALL: Share = Share::new();
+        let long = Duration::from_millis(400);
+        let hangs = ALL.take(10_000, 5_000, long).unwrap();
+        let start = Instant::now();
+        let large = std::thread::spawn(move || ALL.take(10_000, 9_000, long).is_none());
+        std::thread::sleep(Duration::from_millis(50));
+        let small = std::thread::spawn(move || ALL.take(4_000, 3_000, long).is_some());
+        assert!(large.join().unwrap());
+        assert!(small.join().unwrap());
+        assert!(start.elapsed() >= long && start.elapsed() < Duration::from_secs(5));
+        // Once it does come back, a large one goes at once.
+        drop(hangs);
+        assert!(ALL.take(10_000, 9_000, long).is_some());
+        assert_eq!(ALL.0.lock().unwrap().pixels, 0);
     }
 }

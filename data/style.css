@@ -125,6 +125,7 @@ levelbar.share-bar trough { min-height: 6px; }
 .viewer { background: #000000; }
 .viewer-bar { background: rgba(0,0,0,0.45); padding: 8px 12px; }
 .on-dark, .on-dark label, .viewer-title { color: #FFFFFF; }
+.cant-show { color: #FFFFFF; background: rgba(0,0,0,0.7); border-radius: 18px; padding: 14px 18px; }
 .viewer-sub { color: rgba(255,255,255,0.7); }
 .viewer .square-button { background: transparent; border-color: rgba(255,255,255,0.18); }
 .viewer .square-button.accent-icon { color: var(--accent-bg-color); }

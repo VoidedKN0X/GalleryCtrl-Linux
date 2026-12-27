@@ -150,7 +150,7 @@ fn memories_row(win: &Window, memories: &[(MediaItem, Day)]) -> gtk::Widget {
         let label = gtk::Label::builder().label(plural(years, "{n} YEAR AGO", "{n} YEARS AGO", &[])).css_classes(["memory-label"]).halign(gtk::Align::Start).valign(gtk::Align::End).margin_start(10).margin_bottom(10).build();
         o.add_overlay(&label);
         let p2 = pic.clone();
-        thumbs::request(item, 256, Arc::new(AtomicBool::new(false)), move |t| p2.set_paintable(Some(&t)));
+        thumbs::request(item, 256, Arc::new(AtomicBool::new(false)), move |t| p2.set_paintable(t.as_ref()));
         let click = gtk::GestureClick::new();
         let (w, items) = (win.clone(), items.clone());
         click.connect_released(move |_, _, _, _| crate::ui::viewer::open(&w, items.clone(), k, false));

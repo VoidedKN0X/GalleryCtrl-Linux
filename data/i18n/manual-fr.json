@@ -1,4 +1,8 @@
 {
+"Couldn't rename it: it can't be changed there.": "Impossible de le renommer : il ne peut pas être modifié à cet endroit.",
+"No app on this phone could open this.": "Aucune application de ce téléphone n'a pu ouvrir ceci.",
+"This photo can't be shown: it's damaged, has too many pixels, or is of a kind this phone can't open. The file is kept.": "Impossible d'afficher cette photo : elle est endommagée, a trop de pixels ou est d'un type que ce téléphone ne peut pas ouvrir. Le fichier est conservé.",
+"This video can't be played: it's damaged, or of a kind this phone can't play. The file is kept.": "Impossible de lire cette vidéo : elle est endommagée ou d'un type que ce téléphone ne peut pas lire. Le fichier est conservé.",
 "Touch the fingerprint sensor": "Touchez le capteur d'empreintes",
 "Add a folder": "Ajouter un dossier",
 "Another app opens photos now. Tap to use GalleryCtrl": "Une autre app ouvre les photos. Touchez pour utiliser GalleryCtrl",
