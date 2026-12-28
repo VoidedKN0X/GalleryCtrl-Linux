@@ -4,6 +4,14 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.16 (2026-12-28)
+
+at a large text size, long answers and lines are shown whole. With the phone on its side, long messages scroll and a sheet stays within the screen.
+
+**Fixed:** the app PIN and the key of the vault survive a change of the phone's keyring service (from gnome-keyring to oo7). Before, a PIN changed after such a switch could end up in the keyring twice. Also closed: in rare cases a check at the start could keep the app from opening (seen in another Ctrl app, not in this one).
+
+Checked on a Fairphone 6 with made-up pictures: large text, update from 1.0.15 with a PIN and pictures in the vault, PIN changed, old PIN refused, the vault's pictures still open. The pages on their side and the change of keyring service were checked on a PC with the phone's system.
+
 ## v1.0.15 (2026-12-27)
 
 Saving your settings over an older file replaces it only when the new one is complete. If you unlock with your finger, the app asks for your PIN once after this update; after that only the fingers enrolled at that moment open it, and a finger added later asks for the PIN first. If the app locks while you change your PIN or turn the lock off, that ends and nothing is changed behind it; when you leave Settings during the question for your finger, the reader is given back. At large text the headings of the days, the storage page, the duplicates page, the PIN page and the buttons fit the screen. A small file that says it has thousands of millions of pixels took all of the phone's memory and closed the app; photos above 110 megapixels are now left closed, with a sentence instead of the picture. A photo or video that is damaged says so too, instead of staying black, and so does a file no app on the phone opens. A download that gets its real name when it is finished shows up at once. The password for a vault export can be typed right away. Taps and double taps work on a photo you zoomed in on. Renaming says the right reason when a folder can't be changed, and at large text the bar for selected photos fits the screen. Tried on a PC with the phone's system, with made-up photos and a stand-in for the fingerprint reader, in English, Dutch, German and French; on a Fairphone 6: the update from 1.0.14 with its PIN and stand-in finger, a restart, the vault with PIN and finger, scrolling through 420 photos, a download that is renamed, damaged photos and a damaged video, zooming, the duplicates page, saving settings over an older file, and saving with no room left; a real finger was not tried.

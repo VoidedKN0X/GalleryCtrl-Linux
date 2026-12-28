@@ -407,7 +407,7 @@ dependencies = [
 
 [[package]]
 name = "galleryctrl"
-version = "1.0.15"
+version = "1.0.16"
 dependencies = [
  "aes-gcm",
  "async-channel",
