@@ -64,8 +64,8 @@ fn page(win: &Window) -> adw::NavigationPage {
     inner.append(&hint);
     inner.append(&grid);
     stack.add_named(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(&inner).build(), Some("grid"));
-    stack.add_named(&message_view("system-lock-screen-symbolic", t("The vault is empty"), Some(t("Select photos or videos and tap the lock to move them here. They're encrypted inside GalleryCtrl and removed from your library, so other apps can't see them.")), None), Some("empty"));
-    stack.add_named(&message_view("system-lock-screen-symbolic", t("The vault can't be opened now"), Some(t("This phone's keyring doesn't give its key, or it can't be read from the storage. Nothing was deleted or changed. Close GalleryCtrl and open it again; restarting the phone can help too.")), None), Some("shut"));
+    stack.add_named(&scrolls(&message_view("system-lock-screen-symbolic", t("The vault is empty"), Some(t("Select photos or videos and tap the lock to move them here. They're encrypted inside GalleryCtrl and removed from your library, so other apps can't see them.")), None)), Some("empty"));
+    stack.add_named(&scrolls(&message_view("system-lock-screen-symbolic", t("The vault can't be opened now"), Some(t("This phone's keyring doesn't give its key, or it can't be read from the storage. Nothing was deleted or changed. Close GalleryCtrl and open it again; restarting the phone can help too.")), None)), Some("shut"));
     // (A long text: it scrolls at a large text size.)
     let gone = message_view("system-lock-screen-symbolic", t("The vault's key isn't there"), Some(t("This phone's keyring answered, but it didn't have the key of this vault. That can be for a while only. Nothing was deleted.\n\nClose GalleryCtrl, restart the phone and look here again. If the vault opens then, export it at once.\n\nIf the key stays away, nobody can open this vault any more. To start again with an empty one, turn the app lock on and use \"Forgot PIN?\" on its page: that deletes this vault for good.")), None);
     stack.add_named(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(&gone).build(), Some("lost"));
@@ -133,6 +133,7 @@ fn page(win: &Window) -> adw::NavigationPage {
         build();
     } else {
         stack.set_visible_child_name("loading");
+        crate::data::guard::ask_again(); // (you open the vault: the keyring may show its question)
         let b = build.clone();
         rt::spawn_local(async move {
             rt::thread(vault::load).await;

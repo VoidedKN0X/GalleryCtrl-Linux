@@ -6,10 +6,11 @@
 //! A new key is only made when the keyring answered and has none; when the keyring can't be
 //! reached (or is locked), there is no key for now and nothing is overwritten.
 
-use std::collections::HashMap;
 use std::sync::Mutex;
 
 use rand::RngCore;
+
+use super::guard::{self, Secret};
 
 static KEY: Mutex<Option<[u8; 32]>> = Mutex::new(None);
 /// One look-up (and at most one new key) at a time.
@@ -34,10 +35,6 @@ pub fn kind(k: &str) -> String {
     if crate::test_env_os("GALLERYCTRL_TEST_KEYS").is_some() || crate::test_mode() { format!("{k}-test") } else { k.to_string() }
 }
 
-fn attrs() -> HashMap<&'static str, String> {
-    HashMap::from([("application", crate::APP_ID.to_string()), ("kind", kind("vault-key"))])
-}
-
 /// Keyring calls give up after this: a keyring that never answers (or an unlock prompt nobody
 /// sees) must not leave the app waiting for ever.
 const KEYRING_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
@@ -54,31 +51,22 @@ pub fn block<T: Send + 'static>(fut: impl std::future::Future<Output = T> + Send
     std::thread::spawn(move || tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime").block_on(fut)).join().expect("keyring thread")
 }
 
+/// The keyring item, through the series' one keyring function. None: no answer in time, or it refused.
+async fn keyring(what: Secret) -> Option<Option<Vec<u8>>> {
+    tokio::time::timeout(KEYRING_WAIT, guard::keyring(crate::APP_ID, &kind("vault-key"), what)).await.ok()?.ok()
+}
+
 async fn fetch() -> Found {
-    tokio::time::timeout(KEYRING_WAIT, fetch_now()).await.unwrap_or(Found::Error)
-}
-
-async fn fetch_now() -> Found {
-    let Ok(kr) = oo7::Keyring::new().await else { return Found::Error };
-    if kr.unlock().await.is_err() {
-        return Found::Error;
-    }
-    let Ok(items) = kr.search_items(&attrs()).await else { return Found::Error };
-    let Some(item) = items.first() else { return Found::None };
-    match item.secret().await {
-        Ok(s) => <[u8; 32]>::try_from(&s[..]).map(Found::Key).unwrap_or(Found::Error),
-        Err(_) => Found::Error,
+    match keyring(Secret::GetKey).await {
+        Some(Some(s)) => <[u8; 32]>::try_from(&s[..]).map(Found::Key).unwrap_or(Found::Error),
+        Some(None) => Found::None,
+        None => Found::Error,
     }
 }
 
+/// Never in the place of a key that is there (the caller reads it back).
 async fn store(key: [u8; 32]) -> bool {
-    tokio::time::timeout(KEYRING_WAIT, store_now(key)).await.unwrap_or(false)
-}
-
-async fn store_now(key: [u8; 32]) -> bool {
-    let Ok(kr) = oo7::Keyring::new().await else { return false };
-    kr.unlock().await.ok();
-    kr.create_item("GalleryCtrl vault key", &attrs(), key.to_vec(), true).await.is_ok()
+    keyring(Secret::PutNew { label: "GalleryCtrl vault key".into(), value: key.to_vec() }).await.is_some()
 }
 
 /// The vault key; with [create], one is made when the keyring has none. Call off the main thread.
@@ -121,11 +109,6 @@ pub fn delete() {
     let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());
     *KEY.lock().unwrap() = None;
     block(async {
-        let delete = async {
-            if let Ok(kr) = oo7::Keyring::new().await {
-                let _ = kr.delete(&attrs()).await;
-            }
-        };
-        let _ = tokio::time::timeout(KEYRING_WAIT, delete).await;
+        let _ = keyring(Secret::Delete).await;
     });
 }
