@@ -48,7 +48,7 @@ pub fn page(win: &Window, filter: MimeFilter, multiple: bool, done: Rc<dyn Fn(Op
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     stack.add_named(&grid.root, Some("grid"));
-    stack.add_named(&message_view("image-x-generic-symbolic", t("Nothing here that this app can take"), None, None), Some("none"));
+    stack.add_named(&scrolls(&message_view("image-x-generic-symbolic", t("Nothing here that this app can take"), None, None)), Some("none"));
     stack.add_named(&label(t("Adding up your library…"), &["dim-label"]), Some("loading"));
     col.append(&stack);
     if multiple {

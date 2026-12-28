@@ -165,7 +165,7 @@ pub fn album_page(win: &Window, kind: Kind) -> adw::NavigationPage {
     let grid = Rc::new(Grid::new(win, Mode::Library));
     let stack = gtk::Stack::new();
     stack.add_named(&grid.root, Some("grid"));
-    stack.add_named(&message_view("folder-pictures-symbolic", t("Nothing here"), None, None), Some("empty"));
+    stack.add_named(&scrolls(&message_view("folder-pictures-symbolic", t("Nothing here"), None, None)), Some("empty"));
     let tv = adw::ToolbarView::new();
     let hb = BackBar::new(&title, None);
     let list: Rc<RefCell<Vec<MediaItem>>> = Rc::new(RefCell::new(vec![]));
@@ -211,7 +211,7 @@ pub fn on_this_day_page(win: &Window) -> adw::NavigationPage {
     let stack = gtk::Stack::new();
     stack.add_named(&adw::Spinner::builder().width_request(32).height_request(32).halign(gtk::Align::Center).valign(gtk::Align::Center).build(), Some("loading"));
     stack.add_named(&grid.root, Some("grid"));
-    stack.add_named(&message_view("document-open-recent-symbolic", t("Nothing from this date yet"), Some(t("Photos and videos taken on this date in earlier years show up here.")), None), Some("empty"));
+    stack.add_named(&scrolls(&message_view("document-open-recent-symbolic", t("Nothing from this date yet"), Some(t("Photos and videos taken on this date in earlier years show up here.")), None)), Some("empty"));
     let refresh = {
         let (grid, stack) = (grid.clone(), stack.clone());
         move || {
@@ -254,7 +254,7 @@ pub fn search_page(win: &Window) -> adw::NavigationPage {
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);
     stack.add_named(&grid.root, Some("grid"));
-    stack.add_named(&message_view("system-search-symbolic", t("Nothing found"), None, None), Some("none"));
+    stack.add_named(&scrolls(&message_view("system-search-symbolic", t("Nothing found"), None, None)), Some("none"));
     col.append(&stack);
     let generation = Rc::new(std::cell::Cell::new(0u64));
     let run = {

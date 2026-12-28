@@ -145,7 +145,9 @@ pub fn sheet(win: &Window, title: Option<&str>) -> (adw::Dialog, gtk::ListBox) {
 pub fn fit(list: &gtk::ListBox) {
     let (_, nat, _, _) = list.measure(gtk::Orientation::Vertical, 456);
     if let Some(sc) = list.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() {
-        sc.set_min_content_height((nat + 16).min(560));
+        // (Not higher than the window, a phone on its side: the last rows were out of reach.)
+        let room = list.root().map_or(0, |r| r.height());
+        sc.set_min_content_height((nat + 16).min(if room > 0 { (room - 100).clamp(120, 560) } else { 560 }));
     }
 }
 
