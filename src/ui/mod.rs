@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+pub mod pinch;
+pub mod aside;
 pub mod unreadable;
 pub mod calm;
 pub mod inview;
@@ -20,6 +22,7 @@ pub mod picker;
 pub mod player;
 pub mod settings;
 pub mod square;
+pub mod touchtext;
 pub mod util;
 pub mod vault_ui;
 pub mod viewer;

@@ -154,7 +154,7 @@ impl Pager {
             if me.imp().locked.get() || me.imp().anim.borrow().is_some() {
                 return;
             }
-            if dx.abs() < 8.0 || dy.abs() > dx.abs() * 1.5 {
+            if dx.abs() < 8.0 || dy.abs() > dx.abs() * 1.5 || crate::ui::aside::from_edge(g) {
                 return;
             }
             g.set_state(gtk::EventSequenceState::Claimed);
