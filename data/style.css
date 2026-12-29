@@ -12,8 +12,6 @@ preferencesgroup.ctrl-group > box > box.header label { font-family: monospace; f
 preferencesgroup > box > label.caption, preferencesgroup > box > box > label.caption { margin-left: 16px; }
 /* Row icons in small rounded tiles (GroupRow: 36, corners 12, icon 18, in the text colour). */
 image.row-tile { min-width: 36px; min-height: 36px; border-radius: 12px; background: var(--ctrl-raised); -gtk-icon-size: 18px; color: var(--window-fg-color); margin-right: 2px; }
-/* GroupSwitch: the icon on its own, 22, in the text colour. */
-image.switch-icon { -gtk-icon-size: 22px; color: var(--window-fg-color); margin-right: 2px; }
 /* Switches (CtrlSwitch): 52 by 32, one solid accent when on with a white knob, the off tones when off. */
 switch { min-width: 44px; min-height: 24px; padding: 4px; border-radius: 999px; border: none; box-shadow: none; background: var(--ctrl-switch-off); }
 switch:checked { background: var(--accent-bg-color); }

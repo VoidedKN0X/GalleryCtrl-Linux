@@ -481,10 +481,13 @@ pub fn storage_page(win: &Window) -> adw::NavigationPage {
             for (k, item) in s.largest.iter().enumerate() {
                 let row = gtk::Button::builder().css_classes(["flat", "largest-row"]).build();
                 let h = hbox(12);
-                let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).width_request(52).height_request(52).css_classes(["small-thumb"]).build();
+                let pic = gtk::Picture::builder().content_fit(gtk::ContentFit::Cover).css_classes(["small-thumb"]).build();
+                // (In a square of its own: a wide picture asks for more room, and the names didn't line up.)
+                let square = gtk::Overlay::builder().child(&gtk::Box::builder().width_request(52).height_request(52).build()).valign(gtk::Align::Center).build();
+                square.add_overlay(&pic);
                 let p2 = pic.clone();
                 thumbs::request(item, 128, Arc::new(AtomicBool::new(false)), move |t| p2.set_paintable(t.as_ref()));
-                h.append(&pic);
+                h.append(&square);
                 let names = vbox(2);
                 names.set_hexpand(true);
                 names.append(&gtk::Label::builder().label(&item.name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).build());

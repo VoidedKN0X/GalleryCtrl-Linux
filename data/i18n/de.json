@@ -218,7 +218,7 @@
 "TAP TO STOP": "ZUM BEENDEN TIPPEN",
 "Tap to forget it": "Zum Vergessen tippen",
 "Tap to show it again": "Zum Einblenden tippen",
-"The PIN can't be recovered. GalleryCtrl will delete everything in the vault (it's what the lock protects), reset its settings and turn the app lock off. Your photo library itself isn't touched.": "Die PIN kann nicht wiederhergestellt werden. GalleryCtrl löscht alles im Tresor (das schützt die Sperre), setzt seine Einstellungen zurück und schaltet die App-Sperre aus. Deine Fotomediathek selbst bleibt unberührt.",
+"The PIN can't be recovered. GalleryCtrl will delete everything in the vault (it's what the lock protects), reset its settings and turn the app lock off. Your photo library itself isn't touched. You'll confirm with your phone's password first.": "Die PIN kann nicht wiederhergestellt werden. GalleryCtrl löscht alles im Tresor (das schützt die Sperre), setzt seine Einstellungen zurück und schaltet die App-Sperre aus. Deine Fotomediathek selbst bleibt unberührt. Du bestätigst zuerst mit dem Passwort deines Smartphones.",
 "The PINs didn't match. Start again.": "Die PINs stimmen nicht überein. Fang noch einmal an.",
 "The app that sent it didn't give GalleryCtrl access, or the file is gone.": "Die App, die sie gesendet hat, hat GalleryCtrl keinen Zugriff gegeben, oder die Datei ist weg.",
 "The file can only be opened with this password. It isn't kept anywhere: if you forget it, the copy can't be read.": "Die Datei lässt sich nur mit diesem Passwort öffnen. Es wird nirgends gespeichert: Wenn du es vergisst, ist die Kopie nicht lesbar.",
@@ -310,5 +310,7 @@
 "The vault's key isn't there": "Der Schlüssel des Tresors ist nicht da",
 "This phone's keyring answered, but it didn't have the key of this vault. That can be for a while only. Nothing was deleted.\n\nClose GalleryCtrl, restart the phone and look here again. If the vault opens then, export it at once.\n\nIf the key stays away, nobody can open this vault any more. To start again with an empty one, turn the app lock on and use \"Forgot PIN?\" on its page: that deletes this vault for good.": "Der Schlüsselbund dieses Telefons hat geantwortet, hatte aber den Schlüssel dieses Tresors nicht. Das kann vorübergehend sein. Es wurde nichts gelöscht.\n\nSchließe GalleryCtrl, starte das Telefon neu und sieh hier noch einmal nach. Geht der Tresor dann auf, exportiere ihn sofort.\n\nBleibt der Schlüssel weg, kann niemand diesen Tresor mehr öffnen. Um mit einem leeren neu anzufangen, schalte die App-Sperre ein und nutze \"PIN vergessen?\" auf ihrer Seite: Das löscht diesen Tresor endgültig.",
 "This couldn't be saved. Is this phone's storage full?": "Das konnte nicht gespeichert werden. Ist der Speicher dieses Telefons voll?",
-"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Ein Fingerabdruck wurde hinzugefügt oder entfernt. Entsperre mit deiner PIN und aktiviere das Entsperren per Fingerabdruck dann erneut."
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Ein Fingerabdruck wurde hinzugefügt oder entfernt. Entsperre mit deiner PIN und aktiviere das Entsperren per Fingerabdruck dann erneut.",
+ "Confirm with your phone's password": "Bestätige mit dem Passwort deines Smartphones",
+ "Couldn't confirm it's you. Nothing was deleted.": "Konnte nicht bestätigen, dass du es bist. Es wurde nichts gelöscht."
 }

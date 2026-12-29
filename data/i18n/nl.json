@@ -218,7 +218,7 @@
 "TAP TO STOP": "TIK OM TE STOPPEN",
 "Tap to forget it": "Tik om ze te vergeten",
 "Tap to show it again": "Tik om ze opnieuw te tonen",
-"The PIN can't be recovered. GalleryCtrl will delete everything in the vault (it's what the lock protects), reset its settings and turn the app lock off. Your photo library itself isn't touched.": "De pincode kan niet hersteld worden. GalleryCtrl wist alles in de kluis (dat is wat de vergrendeling beschermt), zet de instellingen terug en zet de app-vergrendeling uit. Je fotobibliotheek zelf blijft onaangeroerd.",
+"The PIN can't be recovered. GalleryCtrl will delete everything in the vault (it's what the lock protects), reset its settings and turn the app lock off. Your photo library itself isn't touched. You'll confirm with your phone's password first.": "De pincode kan niet hersteld worden. GalleryCtrl wist alles in de kluis (dat is wat de vergrendeling beschermt), zet de instellingen terug en zet de app-vergrendeling uit. Je fotobibliotheek zelf blijft onaangeroerd. Je bevestigt eerst met het wachtwoord van je telefoon.",
 "The PINs didn't match. Start again.": "De pincodes kwamen niet overeen. Begin opnieuw.",
 "The app that sent it didn't give GalleryCtrl access, or the file is gone.": "De app die het stuurde, gaf GalleryCtrl geen toegang, of het bestand is weg.",
 "The file can only be opened with this password. It isn't kept anywhere: if you forget it, the copy can't be read.": "Het bestand kan alleen met dit wachtwoord geopend worden. Het wordt nergens bewaard: als je het vergeet, kan de kopie niet gelezen worden.",
@@ -310,5 +310,7 @@
 "The vault's key isn't there": "De sleutel van de kluis is er niet",
 "This phone's keyring answered, but it didn't have the key of this vault. That can be for a while only. Nothing was deleted.\n\nClose GalleryCtrl, restart the phone and look here again. If the vault opens then, export it at once.\n\nIf the key stays away, nobody can open this vault any more. To start again with an empty one, turn the app lock on and use \"Forgot PIN?\" on its page: that deletes this vault for good.": "De sleutelbos van deze telefoon antwoordde, maar had de sleutel van deze kluis niet. Dat kan tijdelijk zijn. Er is niets verwijderd.\n\nSluit GalleryCtrl, start de telefoon opnieuw op en kijk hier nog eens. Gaat de kluis dan open, exporteer hem dan meteen.\n\nBlijft de sleutel weg, dan kan niemand deze kluis nog openen. Om opnieuw te beginnen met een lege kluis zet je de app-vergrendeling aan en gebruik je \"Pincode vergeten?\" op die pagina: dat verwijdert deze kluis voorgoed.",
 "This couldn't be saved. Is this phone's storage full?": "Dit kon niet worden opgeslagen. Is de opslag van deze telefoon vol?",
-"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Er is een vingerafdruk toegevoegd of verwijderd. Ontgrendel met je pincode en zet ontgrendelen met vingerafdruk daarna opnieuw aan."
+"A fingerprint was added or removed. Unlock with your PIN, then turn fingerprint unlock on again.": "Er is een vingerafdruk toegevoegd of verwijderd. Ontgrendel met je pincode en zet ontgrendelen met vingerafdruk daarna opnieuw aan.",
+ "Confirm with your phone's password": "Bevestig met het wachtwoord van je telefoon",
+ "Couldn't confirm it's you. Nothing was deleted.": "Kon niet bevestigen dat jij het bent. Er is niets verwijderd."
 }

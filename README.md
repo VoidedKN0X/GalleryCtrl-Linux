@@ -93,8 +93,9 @@ Part of the Ctrl series by VKNXWorks.
   keys, vault or photos in it; a restore never weakens privacy settings)
 - **App lock** with its own PIN (at least 6 digits, PBKDF2 with 600,000 rounds, wrong-PIN waits that
   survive restarts) and optional fingerprint unlock through fprintd; lock again as soon as you leave, after
-  1, 5 or 15 minutes or 1 hour away, or only when the app restarts. "Forgot PIN?" deletes the vault (and
-  its key), resets GalleryCtrl's settings and turns the lock off; your photo library isn't touched
+  1, 5 or 15 minutes or 1 hour away, or only when the app restarts. "Forgot PIN?" asks for your
+  phone's password, then deletes the vault (and its key), resets GalleryCtrl's settings and turns the lock
+  off; your photo library isn't touched
 - **English, Dutch, French and German**, following the phone's language
 - **Ctrl Tonal look**, shared by every Ctrl app: every screen is built from deep tones of one colour
   family (soft light ones in light mode), with cards and settings groups as solid rounded blocks one
@@ -171,9 +172,7 @@ apps ask for files through the desktop portal's FileChooser, whose backend is pa
 apps' "Open file" dialogs; it offers `galleryctrl --pick` instead, and the Open-with/default-app handler for
 viewing. **Android's permission screen and "limited access"** (only some photos) map to choosing the
 library's folders. **"Set as" contact photo**: there's no contacts API to hand a photo to, so "Set as" sets
-the wallpaper. **Ultra HDR**: Phosh has no HDR output, so gain maps aren't shown in HDR. **The phone's
-screen lock for "Forgot PIN?"**: there is no API for apps to ask for it, so the reset is confirmed in the
-app. **Android's Keystore** maps to the keyring (gnome-keyring). **Android's delete and modify
+the wallpaper. **Ultra HDR**: Phosh has no HDR output, so gain maps aren't shown in HDR. **Android's Keystore** maps to the keyring (gnome-keyring). **Android's delete and modify
 confirmations** (MediaStore requests) map to GalleryCtrl's own confirmation dialogs, and favourites,
 which Android keeps in its media library, are kept in `~/.local/share/galleryctrl/favourites.json`. **The
 one-time conversion of vaults from GalleryCtrl 0.6.0 and older** doesn't apply: there were never old-format
