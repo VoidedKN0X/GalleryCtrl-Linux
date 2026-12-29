@@ -4,6 +4,16 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.18 (2026-12-29)
+
+with two fingers a photo you had already moved with one finger can be zoomed. Before, the second finger did nothing when it came later, and the photo could stay hanging to the side until you touched the screen again.
+
+**Fixed:** swiping from the left edge of the screen always takes you back to your photos. Before, it went to the previous photo.
+
+**Fixed:** "Info" scrolls when your finger starts on one of the values. With a mouse you can still mark them.
+
+Checked on a PC with the phone's system and a stand-in for a finger: zooming, moving and closing photos, the next and previous photo, and "Info" with large text. On a Fairphone 6: updated over 1.0.17 with an app PIN, zooming and moving a photo with a stand-in for a mouse, "Info", and large text. Not tried: a real finger on the screen, and turning the phone itself.
+
 ## v1.0.17 (2026-12-29)
 
 when you turn the phone while typing, or the keyboard opens, the field you type in stays in sight and you go on typing in it, also in questions such as "Rename". Enter confirms there.
