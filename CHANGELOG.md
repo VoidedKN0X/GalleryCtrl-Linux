@@ -4,6 +4,16 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.17 (2026-12-29)
+
+when you turn the phone while typing, or the keyboard opens, the field you type in stays in sight and you go on typing in it, also in questions such as "Rename". Enter confirms there.
+
+**Better:** "Search" keeps the cursor in its field also when the phone is busy.
+
+**Better:** with the phone on its side the pages scroll to their last line above the tabs, also "No photos yet". Without any folder, Albums no longer shows an empty heading.
+
+Checked on a Fairphone 6 with made-up photos and a test build of the same code: update from 1.0.16 with a PIN, a wrong PIN refused, selecting with a long press, searching, large text. The rest was checked on a PC with the phone's system, also holding, tapping, scrolling and going to the next photo with a stand-in for a finger. Not tried: turning the phone itself and a real finger with this version.
+
 ## v1.0.16 (2026-12-28)
 
 at a large text size, long answers and lines are shown whole. With the phone on its side, long messages scroll and a sheet stays within the screen.
