@@ -69,8 +69,10 @@ pub fn view(win: &Window) -> gtk::Widget {
             l.set_margin_start(6);
             l.set_margin_top(16);
             l.set_margin_bottom(8);
-            col.append(&l);
             let albums = library::pinned_first(library::albums(&items), &s.pinned_albums);
+            // (No heading with nothing under it.)
+            l.set_visible(!albums.is_empty());
+            col.append(&l);
             let grid = gtk::Grid::builder().column_homogeneous(true).column_spacing(0).row_spacing(0).build();
             for (k, a) in albums.iter().enumerate() {
                 grid.attach(&album_card(&w, a, s.pinned_albums.contains(&a.id)), (k % 2) as i32, (k / 2) as i32, 1, 1);

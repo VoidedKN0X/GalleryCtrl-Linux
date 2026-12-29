@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod unreadable;
+pub mod calm;
+pub mod inview;
+pub mod room;
 pub mod actions;
 pub mod albums;
 pub mod blurbar;

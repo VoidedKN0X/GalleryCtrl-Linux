@@ -192,7 +192,7 @@ pub fn pick_folder(win: &Window, moving: bool, items: Vec<MediaItem>, done: Rc<d
 /// A one-line text dialog (folder name, new file name); [valid] enables the confirm button.
 pub fn text_dialog(win: &Window, title: &str, initial: &str, label: &str, confirm_label: &str, valid: impl Fn(&str) -> bool + 'static, on: impl Fn(String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), None);
-    let e = adw::EntryRow::builder().title(label).text(initial).build();
+    let e = adw::EntryRow::builder().title(label).text(initial).activates_default(true).build();
     let lb = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
     lb.append(&e);
     d.set_extra_child(Some(&lb));

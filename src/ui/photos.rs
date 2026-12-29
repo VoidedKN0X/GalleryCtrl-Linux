@@ -36,7 +36,10 @@ pub fn view(win: &Window) -> gtk::Widget {
     let grid = Grid::new(win, Mode::Library);
     grid.connect_selection(|n| crate::ui::window::tab_bar_visible(n == 0));
     stack.add_named(&grid.root, Some("grid"));
-    stack.add_named(&scrolls(&message_view("image-x-generic-symbolic", t("No photos yet"), Some(t("Photos and videos you take or save show up here.")), None)), Some("empty"));
+    let none = message_view("image-x-generic-symbolic", t("No photos yet"), Some(t("Photos and videos you take or save show up here.")), None);
+    // Its last line ends above the floating tab bar, also when it has to scroll.
+    none.set_margin_bottom(108);
+    stack.add_named(&scrolls(&none), Some("empty"));
     let spinner = adw::Spinner::builder().width_request(32).height_request(32).halign(gtk::Align::Center).valign(gtk::Align::Center).build();
     stack.add_named(&spinner, Some("loading"));
     root.append(&stack);
