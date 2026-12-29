@@ -96,15 +96,16 @@ Part of the Ctrl series by VKNXWorks.
   1, 5 or 15 minutes or 1 hour away, or only when the app restarts. "Forgot PIN?" deletes the vault (and
   its key), resets GalleryCtrl's settings and turns the lock off; your photo library isn't touched
 - **English, Dutch, French and German**, following the phone's language
-- **Ctrl Tonal look**, shared by every Ctrl app (Android 0.13): every screen is built from deep tones of
-  one colour family (soft light ones in light mode), with cards and settings groups as solid rounded
-  blocks one tone above the background. With "Colour from wallpaper" (on by default) the tones come from
-  the phone's accent colour, otherwise from GalleryCtrl's own orange. Dark or light follows Phosh's
+- **Ctrl Tonal look**, shared by every Ctrl app: every screen is built from deep tones of one colour
+  family (soft light ones in light mode), with cards and settings groups as solid rounded blocks one
+  tone above the background. With "Colour from wallpaper" (on by default) the tones come from the
+  phone's accent colour, otherwise from GalleryCtrl's own orange. Dark or light follows Phosh's
   dark-style setting or is chosen (System, Light, Dark, Black, which keeps a true-black background). The
-  floating pill tab bar is see-through over a blur of what scrolls under it (solid with Reduce transparency), the selected tab a soft accent
-  pill with its name; row icons sit in small tiles, switches are one solid accent with a white knob and
-  tick when flipped, pushed screens have a square back button, and the tabs move to the header on wide
-  screens. Text uses the phone's own fonts (its monospace font for labels and numbers)
+  floating pill tab bar is see-through over a blur of what scrolls under it (solid with Reduce
+  transparency), the selected tab a soft accent pill with its name; row icons sit in small tiles,
+  switches are one solid accent with a white knob, pushed screens have a square back button, and the
+  tabs move to the header on wide screens. Text uses the phone's own fonts (its monospace font for
+  labels and numbers)
 - **Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one when you
   hold a photo or an album and after a wrong PIN. They follow the phone's own feedback setting
   (feedbackd): on silent nothing vibrates. The app has no switch of its own for them.
@@ -154,7 +155,7 @@ the release notes, and check where it was built with the [GitHub CLI](https://cl
 
 ## Privacy
 
-GalleryCtrl has no server of its own and no analytics. It only talks to the servers and services you set up or that the app is for, and sends your data, sign-ins and keys nowhere else.
+GalleryCtrl never goes online: it has no network code, no server of its own and no analytics. The links on the You page open in your browser, only when you tap them.
 
 ## Security
 
