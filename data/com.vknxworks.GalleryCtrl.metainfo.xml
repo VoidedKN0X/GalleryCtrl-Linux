@@ -95,6 +95,14 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.19" date="2026-12-29">
+      <description>
+        <p>"Forgot PIN?" on the lock screen asks for your phone's password before it deletes the vault. A wrong password, or closing the question, deletes nothing.</p>
+        <p>With a keyboard, Enter on the PIN page always gives the PIN. Before, it could press a number button instead.</p>
+        <p>With large text, page titles and headings go over two lines instead of being cut off. In Storage, the names of the largest files line up.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.19</url>
+    </release>
     <release version="1.0.18" date="2026-12-29">
       <description>
         <p>With two fingers a photo you had already moved with one finger can be zoomed. Before, the second finger did nothing when it came later, and the photo could stay hanging to the side until you touched the screen again.</p>

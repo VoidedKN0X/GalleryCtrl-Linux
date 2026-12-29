@@ -4,6 +4,16 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.19 (2026-12-29)
+
+"Forgot PIN?" on the lock screen asks for your phone's password before it deletes the vault. A wrong password, or closing the question, deletes nothing.
+
+**Fixed:** with a keyboard, Enter on the PIN page always gives the PIN. Before, it could press a number button instead.
+
+**Fixed:** with large text, page titles and headings go over two lines instead of being cut off. In Storage, the names of the largest files line up.
+
+Checked on a PC with the phone's system: "Forgot PIN?" with a wrong and a closed question, with a fingerprint during the question, and with two taps at once (nothing was deleted each time), and confirmed (the vault and its key were gone, your photos were not touched). On a Fairphone 6: updated over 1.0.18 with an app PIN and three photos in the vault, and "Forgot PIN?" refused and confirmed with a stand-in for the phone's question. Not tried: the phone's own password question with a real password, and a real finger on the screen.
+
 ## v1.0.18 (2026-12-29)
 
 with two fingers a photo you had already moved with one finger can be zoomed. Before, the second finger did nothing when it came later, and the photo could stay hanging to the side until you touched the screen again.
