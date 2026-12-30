@@ -95,6 +95,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.23" date="2026-12-30">
+      <description>
+        <p>When the keyring's password question was closed or not answered, everything in the vault was already deleted although the app lock stayed on. Now nothing is erased until the keyring is open.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.23</url>
+    </release>
     <release version="1.0.22" date="2026-12-30">
       <description>
         <p>When you open the vault while the keyring is locked, you have two minutes to type its password. The question used to go away after 15 seconds.</p>

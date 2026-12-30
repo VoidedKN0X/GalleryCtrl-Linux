@@ -4,6 +4,14 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.23 (2026-12-30)
+
+**Fixed: "Forgot PIN?" asks the keyring first.** When the keyring's password question was closed or not answered, everything in the vault was already deleted although the app lock stayed on. Now nothing is erased until the keyring is open.
+
+**Better: large text.** The date and folder above an open photo are no longer cut when the text is large.
+
+Tested on a Fairphone 6: updating over 1.0.22 with an app PIN, a wrong and a right PIN, and five starts from the lock page. "Forgot PIN?" with the keyring's question closed, unanswered and answered late was tested on a PC with the phone's system. Not tried: turning the phone itself and a real finger on the screen.
+
 ## v1.0.22 (2026-12-30)
 
 **Fixed: more time for the keyring's password.** When you open the vault while the keyring is locked, you have two minutes to type its password. The question used to go away after 15 seconds.
