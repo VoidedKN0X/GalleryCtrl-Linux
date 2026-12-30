@@ -2,6 +2,7 @@
  "Couldn't rename it: it can't be changed there.": "De naam kon niet gewijzigd worden: het bestand kan daar niet aangepast worden.",
  "It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Het is niet duidelijk of de nieuwe pincode bewaard is. Voer ze opnieuw in. Tot dat lukt, kan elk van beide pincodes de app openen.",
  "No app on this phone could open this.": "Geen app op deze telefoon kon dit openen.",
+ "JPEG XL pictures can't be shown": "JPEG XL-afbeeldingen kunnen niet getoond worden",
  "This photo can't be shown: it's damaged, has too many pixels, or is of a kind this phone can't open. The file is kept.": "Deze foto kan niet getoond worden: ze is beschadigd, heeft te veel pixels, of is van een soort die deze telefoon niet kan openen. Het bestand blijft bewaard.",
  "This video can't be played: it's damaged, or of a kind this phone can't play. The file is kept.": "Deze video kan niet worden afgespeeld: ze is beschadigd, of van een soort die deze telefoon niet kan afspelen. Het bestand blijft bewaard.",
  "Touch the fingerprint sensor": "Raak de vingerafdruksensor aan",

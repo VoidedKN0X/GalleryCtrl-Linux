@@ -112,7 +112,7 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
     let titles = vbox(0);
     titles.set_hexpand(true);
     titles.set_valign(gtk::Align::Center);
-    let title = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["viewer-title"]).build();
+    let title = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["viewer-title"]).build();
     let subtitle = gtk::Label::builder().xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["viewer-sub", "mono"]).build();
     titles.append(&title);
     titles.append(&subtitle);
@@ -421,10 +421,10 @@ impl Viewer {
             let page = Rc::new(Page { widget: o, zoom: Some(z.clone()), hires: Cell::new(false), playing: Rc::new(Cell::new(false)), player: RefCell::new(None) });
             // Decoded at screen size, then sharper once zoomed in.
             let edge = screen_edge(&self.win);
-            let ow = page.widget.downgrade();
+            let (ow, file) = (page.widget.downgrade(), item.path.clone());
             load_into(&z, item.path.clone(), edge, move || {
                 if let Some(o) = ow.upgrade() {
-                    o.add_overlay(&cant_show());
+                    o.add_overlay(&cant_show(crate::picsize::file_jpeg_xl(&file)));
                 }
             });
             let (pw, path, vw) = (Rc::downgrade(&page), item.path.clone(), Rc::downgrade(self));
@@ -575,8 +575,8 @@ impl Viewer {
 }
 
 /// Said in place of a photo that doesn't open (taps go through it).
-pub fn cant_show() -> gtk::Label {
-    let text = t("This photo can't be shown: it's damaged, has too many pixels, or is of a kind this phone can't open. The file is kept.");
+pub fn cant_show(jpeg_xl: bool) -> gtk::Label {
+    let text = if jpeg_xl { t("JPEG XL pictures can't be shown") } else { t("This photo can't be shown: it's damaged, has too many pixels, or is of a kind this phone can't open. The file is kept.") };
     gtk::Label::builder().label(text).wrap(true).justify(gtk::Justification::Center).halign(gtk::Align::Center).valign(gtk::Align::Center).margin_start(32).margin_end(32).can_target(false).css_classes(["cant-show"]).build()
 }
 

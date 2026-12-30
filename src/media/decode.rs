@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Photo decoding through glycin (the phone's own image loaders, the ones GTK and the file manager
-//! use, each running sandboxed): JPEG, PNG, WebP, GIF, HEIC/HEIF, AVIF, JPEG XL, TIFF, BMP and more,
-//! upright (EXIF orientation applied), scaled while decoding when asked, and animations frame by
+//! use, each running sandboxed): JPEG, PNG, WebP, GIF, HEIC/HEIF, AVIF, TIFF, BMP and ICO (never JPEG XL or a
+//! drawing: see picsize.rs), upright (EXIF orientation applied), scaled while decoding when asked, and animations frame by
 //! frame (Android's ImageDecoder and AnimatedImageDrawable).
 
 use std::ffi::c_void;
@@ -73,6 +73,13 @@ pub enum Source<'a> {
 }
 
 pub fn open(src: Source) -> Result<Image, String> {
+    // (Told by its first bytes, never by its name: some kinds keep the phone's reader busy for ever.)
+    if !match &src {
+        Source::File(p) => picsize::file_opens(p, picsize::OWN),
+        Source::Bytes(b) => picsize::opens(b, picsize::OWN),
+    } {
+        return Err("too large, or not a kind that opens here".into());
+    }
     let loader = unsafe {
         match src {
             Source::File(p) => gly_loader_new(gio::File::for_path(p).to_glib_none().0),

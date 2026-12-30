@@ -102,7 +102,7 @@ fn floating_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'s
 pub fn page(win: &Window) -> adw::NavigationPage {
     // (Each tab as high as it needs to be, not as the highest of them: with the keyboard open there is little height.)
     let stack = adw::ViewStack::builder().vhomogeneous(false).build();
-    let tabs = [("photos", t("Photos"), "image-x-generic-symbolic"), ("albums", t("Albums"), "folder-pictures-symbolic")];
+    let tabs = [("photos", t("Photos"), "image-x-generic-symbolic"), ("albums", t("Albums"), "folder-symbolic")];
     let mut headers = vec![];
     for (name, title, icon_name) in tabs {
         let content: gtk::Widget = match name {

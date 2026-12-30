@@ -408,16 +408,21 @@ fn stat_tile(label_text: &str, value: &str, sub: Option<&str>) -> gtk::Box {
     b
 }
 
+/// At large text a name and its size don't fit side by side: the size stands under it.
+fn large_text() -> bool {
+    gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304 * 5 / 4)
+}
+
 fn bar_row(name: &str, value: &str, sub: &str, bytes: u64, total: u64) -> gtk::Box {
     let b = vbox(5);
     b.set_margin_start(16);
     b.set_margin_end(16);
     b.set_margin_top(6);
     b.set_margin_bottom(6);
-    let h = hbox(8);
-    h.append(&gtk::Label::builder().label(name).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).build());
-    h.append(&gtk::Label::builder().label(sub).css_classes(["mono", "dim-label"]).build());
-    h.append(&gtk::Label::builder().label(value).css_classes(["mono"]).build());
+    let h = if large_text() { vbox(0) } else { hbox(8) };
+    h.append(&gtk::Label::builder().label(name).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).build());
+    h.append(&gtk::Label::builder().label(sub).xalign(0.0).css_classes(["mono", "dim-label"]).build());
+    h.append(&gtk::Label::builder().label(value).xalign(0.0).css_classes(["mono"]).build());
     b.append(&h);
     let lb = gtk::LevelBar::builder().min_value(0.0).max_value(1.0).value(if total > 0 { (bytes as f64 / total as f64).clamp(0.005, 1.0) } else { 0.0 }).css_classes(["share-bar"]).build();
     b.append(&lb);
@@ -490,10 +495,11 @@ pub fn storage_page(win: &Window) -> adw::NavigationPage {
                 h.append(&square);
                 let names = vbox(2);
                 names.set_hexpand(true);
-                names.append(&gtk::Label::builder().label(&item.name).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).build());
+                names.append(&gtk::Label::builder().label(&item.name).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).build());
                 names.append(&gtk::Label::builder().label(&item.album).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["mono", "dim-label"]).build());
                 h.append(&names);
-                h.append(&gtk::Label::builder().label(util::size(item.size)).css_classes(["mono"]).build());
+                let size = gtk::Label::builder().label(util::size(item.size)).xalign(0.0).css_classes(["mono"]).build();
+                if large_text() { names.append(&size) } else { h.append(&size) }
                 row.set_child(Some(&h));
                 let (w2, list) = (w.clone(), s.largest.clone());
                 row.connect_clicked(move |_| crate::ui::viewer::open(&w2, list.clone(), k, false));

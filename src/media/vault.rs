@@ -334,7 +334,7 @@ pub fn bytes(e: &VaultEntry) -> Option<glib::Bytes> {
 /// The small thumbnail, from the encrypted thumbnail file (made from the file when missing).
 pub fn thumbnail(e: &VaultEntry) -> Option<gdk::Texture> {
     let key = keys::get(false)?;
-    if let Some(t) = ChunkedReader::open(&thumb_file(&e.id), &key).and_then(|mut r| r.read_all()).ok().and_then(|b| gdk::Texture::from_bytes(&glib::Bytes::from_owned(b)).ok()) {
+    if let Some(t) = ChunkedReader::open(&thumb_file(&e.id), &key).and_then(|mut r| r.read_all()).ok().filter(|b| crate::picsize::opens(b, crate::picsize::OWN)).and_then(|b| gdk::Texture::from_bytes(&glib::Bytes::from_owned(b)).ok()) {
         return Some(t);
     }
     let t = if e.is_video() {

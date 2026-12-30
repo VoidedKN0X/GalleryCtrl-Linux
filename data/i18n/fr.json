@@ -2,6 +2,7 @@
  "Couldn't rename it: it can't be changed there.": "Impossible de le renommer : il ne peut pas être modifié à cet endroit.",
  "It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Il n’est pas certain que le nouveau code PIN soit enregistré. Saisissez-le à nouveau. En attendant, l’un ou l’autre code peut ouvrir l’app.",
  "No app on this phone could open this.": "Aucune application de ce téléphone n'a pu ouvrir ceci.",
+ "JPEG XL pictures can't be shown": "Les images JPEG XL ne peuvent pas être affichées",
  "This photo can't be shown: it's damaged, has too many pixels, or is of a kind this phone can't open. The file is kept.": "Impossible d'afficher cette photo : elle est endommagée, a trop de pixels ou est d'un type que ce téléphone ne peut pas ouvrir. Le fichier est conservé.",
  "This video can't be played: it's damaged, or of a kind this phone can't play. The file is kept.": "Impossible de lire cette vidéo : elle est endommagée ou d'un type que ce téléphone ne peut pas lire. Le fichier est conservé.",
  "Touch the fingerprint sensor": "Touchez le capteur d'empreintes",

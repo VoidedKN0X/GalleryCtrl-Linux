@@ -200,13 +200,17 @@ fn viewer(win: &Window, e: VaultEntry) {
         let (zw, e2, pl2) = (z.downgrade(), e.clone(), playing.clone());
         rt::spawn_local(async move {
             let animated = mime::might_animate(&e2.mime);
-            let r = rt::thread(move || (vault::image(&e2, 4096), if animated { vault::bytes(&e2) } else { None })).await;
+            let r = rt::thread(move || {
+                let t = vault::image(&e2, 4096);
+                let jpeg_xl = t.is_none() && vault::bytes(&e2).is_some_and(|b| crate::picsize::jpeg_xl(&b));
+                (t, if animated { vault::bytes(&e2) } else { None }, jpeg_xl)
+            }).await;
             let Some(z) = zw.upgrade() else { return };
             match r.0 {
                 Some(t) => z.set_paintable(Some(&t)),
                 None => {
                     if let Some(o) = z.parent().and_downcast::<gtk::Overlay>() {
-                        o.add_overlay(&crate::ui::viewer::cant_show());
+                        o.add_overlay(&crate::ui::viewer::cant_show(r.2));
                     }
                 }
             }
