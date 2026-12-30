@@ -4,6 +4,16 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.20 (2026-12-30)
+
+On the app lock's page a wrong PIN is now always told in sight, also with the phone on its side and the page scrolled down. During the wait after five wrong tries the page stays where you scrolled it, so "Forgot PIN?" can be reached. When "Forgot PIN?" isn't confirmed, the page says that nothing was deleted, and the PIN pad works again at once.
+
+JPEG XL pictures are no longer opened, whatever the file is called: a damaged one could keep the system's picture reader busy for ever. The viewer says "JPEG XL pictures can't be shown". One that is already in your vault stays there, and "Restore to library" gives it back unchanged.
+
+At large text the storage page puts the size under the name, and long names, dates and titles go on in a second or third line instead of being cut. The Albums tab has a folder as its symbol; before, both tabs looked the same. In German your device is called "Smartphone" everywhere.
+
+Tested on a Fairphone 6: updating over 1.0.19 with an app PIN, unlocking by touch and with typed digits, looking at photos. The rest was seen in the same system on a PC, among it a vault filled by 1.0.19 with PNG, JPEG, HEIC, AVIF and JPEG XL pictures. Turning the phone itself and a finger on the screen were not tried.
+
 ## v1.0.19 (2026-12-29)
 
 "Forgot PIN?" on the lock screen asks for your phone's password before it deletes the vault. A wrong password, or closing the question, deletes nothing.
