@@ -16,7 +16,7 @@ Tested on a Fairphone 6 (postmarketOS with Phosh): updating over 1.0.21 with an 
 
 ## v1.0.21 (2026-12-30)
 
-a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and GalleryCtrl opens by itself after the answer.
+**Fixed:** a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and GalleryCtrl opens by itself after the answer.
 
 **Fixed:** with large text the buttons above an open photo stay round.
 
@@ -24,7 +24,7 @@ Checked on a PC with the phone's system and made-up data: the keyring's password
 
 ## v1.0.20 (2026-12-30)
 
-On the app lock's page a wrong PIN is now always told in sight, also with the phone on its side and the page scrolled down. During the wait after five wrong tries the page stays where you scrolled it, so "Forgot PIN?" can be reached. When "Forgot PIN?" isn't confirmed, the page says that nothing was deleted, and the PIN pad works again at once.
+**Better:** On the app lock's page a wrong PIN is now always told in sight, also with the phone on its side and the page scrolled down. During the wait after five wrong tries the page stays where you scrolled it, so "Forgot PIN?" can be reached. When "Forgot PIN?" isn't confirmed, the page says that nothing was deleted, and the PIN pad works again at once.
 
 JPEG XL pictures are no longer opened, whatever the file is called: a damaged one could keep the system's picture reader busy for ever. The viewer says "JPEG XL pictures can't be shown". One that is already in your vault stays there, and "Restore to library" gives it back unchanged.
 
@@ -34,7 +34,7 @@ Tested on a Fairphone 6: updating over 1.0.19 with an app PIN, unlocking by touc
 
 ## v1.0.19 (2026-12-29)
 
-"Forgot PIN?" on the lock screen asks for your phone's password before it deletes the vault. A wrong password, or closing the question, deletes nothing.
+**Changed:** "Forgot PIN?" on the lock screen asks for your phone's password before it deletes the vault. A wrong password, or closing the question, deletes nothing.
 
 **Fixed:** with a keyboard, Enter on the PIN page always gives the PIN. Before, it could press a number button instead.
 
@@ -54,7 +54,7 @@ Checked on a PC with the phone's system and a stand-in for a finger: zooming, mo
 
 ## v1.0.17 (2026-12-29)
 
-when you turn the phone while typing, or the keyboard opens, the field you type in stays in sight and you go on typing in it, also in questions such as "Rename". Enter confirms there.
+**Better:** when you turn the phone while typing, or the keyboard opens, the field you type in stays in sight and you go on typing in it, also in questions such as "Rename". Enter confirms there.
 
 **Better:** "Search" keeps the cursor in its field also when the phone is busy.
 
@@ -64,7 +64,7 @@ Checked on a Fairphone 6 with made-up photos and a test build of the same code: 
 
 ## v1.0.16 (2026-12-28)
 
-at a large text size, long answers and lines are shown whole. With the phone on its side, long messages scroll and a sheet stays within the screen.
+**Better:** at a large text size, long answers and lines are shown whole. With the phone on its side, long messages scroll and a sheet stays within the screen.
 
 **Fixed:** the app PIN and the key of the vault survive a change of the phone's keyring service (from gnome-keyring to oo7). Before, a PIN changed after such a switch could end up in the keyring twice. Also closed: in rare cases a check at the start could keep the app from opening (seen in another Ctrl app, not in this one).
 
@@ -76,7 +76,7 @@ Saving your settings over an older file replaces it only when the new one is com
 
 ## v1.0.14 (2026-12-26)
 
-GalleryCtrl now says so when a favourite or a setting can't be saved, for example because the phone's storage is full. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with test pictures: a favourite that couldn't be saved and the same one saved afterwards, and the update from 1.0.13 with a PIN. The fingerprint part was tried with a stand-in reader, not with a real finger.
+**Fixed:** GalleryCtrl now says so when a favourite or a setting can't be saved, for example because the phone's storage is full. Turning on fingerprint unlock asks for your PIN first. Tried on the phone with test pictures: a favourite that couldn't be saved and the same one saved afterwards, and the update from 1.0.13 with a PIN. The fingerprint part was tried with a stand-in reader, not with a real finger.
 
 ## v1.0.13 (2026-12-25)
 
@@ -100,7 +100,7 @@ Forgot the PIN: the encrypted vault is now erased before the lock comes off, and
 
 ## v1.0.9 (2026-12-22)
 
-A password-protected copy of the vault: Vault > menu > Export the vault to a file writes everything in it to one encrypted file you can keep elsewhere, and Bring in a vault export adds such a file back, on this or another phone (until now a lost or reset phone took the vault with it). Tapping the tab that is already open scrolls back to the top, and long messages wrap instead of being cut off.
+**New:** A password-protected copy of the vault: Vault > menu > Export the vault to a file writes everything in it to one encrypted file you can keep elsewhere, and Bring in a vault export adds such a file back, on this or another phone (until now a lost or reset phone took the vault with it). Tapping the tab that is already open scrolls back to the top, and long messages wrap instead of being cut off.
 
 ## v1.0.8 (2026-12-21)
 

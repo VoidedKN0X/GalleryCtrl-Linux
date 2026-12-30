@@ -43,6 +43,7 @@ Part of the Ctrl series by VKNXWorks.
   zoom), tap to hide the bars
 - **Video playback** with player controls (play, pause, seek), playback speed (0.25× to 2×, pitch kept)
   and one-frame steps back and forward, through GStreamer
+- **Picture kinds:** JPEG, PNG, WebP, GIF, HEIC/HEIF, AVIF, TIFF, BMP and ICO. JPEG XL pictures can't be shown
 - **Animated pictures:** GIFs and animated WebP (and AVIF/HEIF sequences the phone's loaders read) play in
   the viewer
 - **Move, copy and rename** photos and videos into any folder or a new one; copies keep the photo's date
