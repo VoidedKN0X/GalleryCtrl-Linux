@@ -107,7 +107,7 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
     let top = hbox(8);
     top.add_css_class("viewer-bar");
     top.set_valign(gtk::Align::Start);
-    let back = gtk::Button::builder().icon_name("go-previous-symbolic").css_classes(["square-button", "on-dark"]).tooltip_text(t("Back")).build();
+    let back = gtk::Button::builder().icon_name("go-previous-symbolic").css_classes(["square-button", "on-dark"]).tooltip_text(t("Back")).valign(gtk::Align::Center).build();
     top.append(&back);
     let titles = vbox(0);
     titles.set_hexpand(true);
@@ -117,9 +117,9 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
     titles.append(&title);
     titles.append(&subtitle);
     top.append(&titles);
-    let slide_button = gtk::Button::builder().icon_name("x-office-presentation-symbolic").css_classes(["square-button", "on-dark"]).tooltip_text(t("Slideshow")).build();
+    let slide_button = gtk::Button::builder().icon_name("x-office-presentation-symbolic").css_classes(["square-button", "on-dark"]).tooltip_text(t("Slideshow")).valign(gtk::Align::Center).build();
     top.append(&slide_button);
-    let more = gtk::Button::builder().icon_name("view-more-symbolic").css_classes(["square-button", "on-dark"]).tooltip_text(t("More")).build();
+    let more = gtk::Button::builder().icon_name("view-more-symbolic").css_classes(["square-button", "on-dark"]).tooltip_text(t("More")).valign(gtk::Align::Center).build();
     top.append(&more);
     overlay.add_overlay(&top);
     // Bottom bar: share, favourite, edit, info, delete.
