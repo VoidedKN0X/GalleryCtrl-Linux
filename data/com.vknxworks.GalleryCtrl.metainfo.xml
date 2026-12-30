@@ -95,6 +95,13 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.21" date="2026-12-30">
+      <description>
+        <p>A PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and GalleryCtrl opens by itself after the answer.</p>
+        <p>With large text the buttons above an open photo stay round.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.21</url>
+    </release>
     <release version="1.0.20" date="2026-12-30">
       <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.20</url>
     </release>
