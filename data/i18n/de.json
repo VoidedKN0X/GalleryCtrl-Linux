@@ -1,4 +1,6 @@
 {
+ "A date like \"june 2024\" works too.": "Auch ein Datum wie „Juni 2024“ geht.",
+ "Name, folder or date": "Name, Ordner oder Datum",
  "Couldn't rename it: it can't be changed there.": "Umbenennen nicht möglich: Die Datei kann dort nicht geändert werden.",
  "It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Es ist nicht klar, ob die neue PIN gespeichert wurde. Gib sie noch einmal ein. Bis das klappt, kann jede der beiden PINs die App öffnen.",
  "No app on this phone could open this.": "Keine App auf diesem Smartphone konnte das öffnen.",

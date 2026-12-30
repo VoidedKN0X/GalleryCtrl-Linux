@@ -354,10 +354,19 @@ pub fn scrolls(page: &gtk::Box) -> gtk::ScrolledWindow {
     gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(page).build()
 }
 
+/// How wide a sheet asks to be: `most`, or the window where that's narrower. (Its height is measured at this width: at 480
+/// on a phone the text took fewer lines than on the page, and the buttons stood on the edge of the screen.)
+pub fn sheet_width(parent: &impl IsA<gtk::Widget>, most: i32) -> i32 {
+    match parent.as_ref().root().map_or(0, |r| r.width()) {
+        w if w > 0 => w.min(most),
+        _ => most,
+    }
+}
+
 /// Picks one of [options] in a bottom sheet (ChoiceSheet); the current one has a check mark.
 pub fn choice_sheet<T: Clone + PartialEq + 'static>(parent: &impl IsA<gtk::Widget>, title: &str, options: Vec<(T, String)>, selected: Option<T>, on: impl Fn(T) + 'static) -> adw::Dialog {
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).margin_start(12).margin_end(12).margin_bottom(16).build();
-    let d = adw::Dialog::builder().content_width(480).title(title).build();
+    let d = adw::Dialog::builder().content_width(sheet_width(parent, 480)).title(title).build();
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&adw::HeaderBar::new());
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&list).build();

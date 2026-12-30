@@ -27,6 +27,7 @@ pub mod touchtext;
 pub mod util;
 pub mod vault_ui;
 pub mod viewer;
+pub mod hint;
 pub mod widgets;
 pub mod window;
 pub mod you;

@@ -250,8 +250,14 @@ pub fn on_this_day_page(win: &Window) -> adw::NavigationPage {
 /// Search by file name, folder or date ("june 2024", "12 november").
 pub fn search_page(win: &Window) -> adw::NavigationPage {
     let col = vbox(8);
-    let entry = gtk::SearchEntry::builder().placeholder_text(t("Name, folder or date (e.g. \"june 2024\")")).margin_start(16).margin_end(16).margin_top(8).build();
+    let entry = gtk::SearchEntry::builder().placeholder_text(t("Name, folder or date")).margin_start(16).margin_end(16).margin_top(8).build();
+    crate::ui::hint::fits(&entry);
+    entry.update_property(&[gtk::accessible::Property::Label(t("Name, folder or date (e.g. \"june 2024\")"))]);
     col.append(&entry);
+    let example = label(t("A date like \"june 2024\" works too."), &["dim-label", "caption"]);
+    example.set_margin_start(20);
+    example.set_margin_end(20);
+    col.append(&example);
     let grid = Rc::new(Grid::new(win, Mode::Library));
     let stack = gtk::Stack::new();
     stack.set_vexpand(true);

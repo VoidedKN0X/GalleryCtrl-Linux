@@ -126,7 +126,7 @@ fn ask_originals(w: &Window, stored: Vec<MediaItem>) {
 /// A bottom sheet with a title and rows (CtrlBottomSheet + GroupRow).
 pub fn sheet(win: &Window, title: Option<&str>) -> (adw::Dialog, gtk::ListBox) {
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).margin_start(12).margin_end(12).margin_bottom(16).build();
-    let d = adw::Dialog::builder().content_width(480).build();
+    let d = adw::Dialog::builder().content_width(crate::ui::widgets::sheet_width(win.widget(), 480)).build();
     if let Some(t) = title {
         d.set_title(t);
     }
@@ -193,6 +193,7 @@ pub fn pick_folder(win: &Window, moving: bool, items: Vec<MediaItem>, done: Rc<d
 pub fn text_dialog(win: &Window, title: &str, initial: &str, label: &str, confirm_label: &str, valid: impl Fn(&str) -> bool + 'static, on: impl Fn(String) + 'static) {
     let d = adw::AlertDialog::new(Some(title), None);
     let e = adw::EntryRow::builder().title(label).text(initial).activates_default(true).build();
+    crate::ui::hint::fits(&e);
     let lb = gtk::ListBox::builder().css_classes(["boxed-list"]).selection_mode(gtk::SelectionMode::None).build();
     lb.append(&e);
     d.set_extra_child(Some(&lb));

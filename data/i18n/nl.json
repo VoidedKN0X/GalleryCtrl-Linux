@@ -1,4 +1,6 @@
 {
+ "A date like \"june 2024\" works too.": "Een datum als \"juni 2024\" werkt ook.",
+ "Name, folder or date": "Naam, map of datum",
  "Couldn't rename it: it can't be changed there.": "De naam kon niet gewijzigd worden: het bestand kan daar niet aangepast worden.",
  "It isn't clear whether the new PIN was saved. Enter it again. Until that works, either PIN may open the app.": "Het is niet duidelijk of de nieuwe pincode bewaard is. Voer ze opnieuw in. Tot dat lukt, kan elk van beide pincodes de app openen.",
  "No app on this phone could open this.": "Geen app op deze telefoon kon dit openen.",

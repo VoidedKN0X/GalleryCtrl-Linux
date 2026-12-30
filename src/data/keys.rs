@@ -35,9 +35,10 @@ pub fn kind(k: &str) -> String {
     if crate::test_env_os("GALLERYCTRL_TEST_KEYS").is_some() || crate::test_mode() { format!("{k}-test") } else { k.to_string() }
 }
 
-/// Keyring calls give up after this: a keyring that never answers (or an unlock prompt nobody
-/// sees) must not leave the app waiting for ever.
-const KEYRING_WAIT: std::time::Duration = std::time::Duration::from_secs(15);
+/// Keyring calls give up after this: a keyring that never answers must not leave the app waiting for ever. Every step
+/// has its own limit in guard.rs: 15 s for an answer, two minutes for the question about the keyring's password, so there
+/// is time to type it. (15 s for all of it closed that question under who was still typing.)
+const KEYRING_WAIT: std::time::Duration = std::time::Duration::from_secs(150);
 
 enum Found {
     Key([u8; 32]),

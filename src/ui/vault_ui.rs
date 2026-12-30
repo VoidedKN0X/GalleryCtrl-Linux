@@ -318,7 +318,9 @@ fn copy_sheet(win: &Window) {
 }
 
 fn password_row(title: &str) -> adw::PasswordEntryRow {
-    adw::PasswordEntryRow::builder().title(title).build()
+    let r = adw::PasswordEntryRow::builder().title(title).build();
+    crate::ui::hint::fits(&r);
+    r
 }
 
 /// A small dialog that stays while a copy is written or read.
