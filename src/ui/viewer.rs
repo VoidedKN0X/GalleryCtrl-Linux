@@ -122,6 +122,15 @@ fn open_full(win: &Window, items: Vec<MediaItem>, start: usize, slideshow: bool,
     let more = gtk::Button::builder().icon_name("view-more-symbolic").css_classes(["square-button", "on-dark"]).tooltip_text(t("More")).valign(gtk::Align::Center).build();
     top.append(&more);
     overlay.add_overlay(&top);
+    // As high as the date and folder need at the width there is (an overlay asks for the height of one long line).
+    overlay.connect_get_child_position({
+        let top = top.downgrade();
+        move |ov, w| {
+            let top = top.upgrade().filter(|t| t.upcast_ref::<gtk::Widget>() == w)?;
+            let wide = ov.width().max(top.measure(gtk::Orientation::Horizontal, -1).0);
+            Some(gtk::gdk::Rectangle::new(0, 0, wide, top.measure(gtk::Orientation::Vertical, wide).1))
+        }
+    });
     // Bottom bar: share, favourite, edit, info, delete.
     let bottom = hbox(0);
     bottom.add_css_class("viewer-bar");
