@@ -4,6 +4,16 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.22 (2026-12-30)
+
+**Fixed: more time for the keyring's password.** When you open the vault while the keyring is locked, you have two minutes to type its password. The question used to go away after 15 seconds.
+
+**Fixed: a video that hangs twice**, or that gets a new place while it is being opened again, goes on playing from the place you chose last.
+
+**Better:** the hints in search fields and other text fields fit on a narrow screen and at a large text size. The example for searching by date now stands under the search field.
+
+Tested on a Fairphone 6 (postmarketOS with Phosh): updating over 1.0.21 with an app PIN set, a wrong and the right PIN, five starts from the lock page, and large text. On a PC with the same system: every page upright and on its side at normal and large text size, a vault opened with a password typed after 25 seconds, many new places in a playing video, 200 starts, 100 of them locked, and the keyring services gnome-keyring and oo7. The video that hangs was played in the app's own tests only. Not tried: turning the phone itself, and a real finger on the screen.
+
 ## v1.0.21 (2026-12-30)
 
 a PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and GalleryCtrl opens by itself after the answer.

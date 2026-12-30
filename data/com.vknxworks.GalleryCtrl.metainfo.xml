@@ -95,6 +95,13 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.22" date="2026-12-30">
+      <description>
+        <p>When you open the vault while the keyring is locked, you have two minutes to type its password. The question used to go away after 15 seconds.</p>
+        <p>, or that gets a new place while it is being opened again, goes on playing from the place you chose last.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.22</url>
+    </release>
     <release version="1.0.21" date="2026-12-30">
       <description>
         <p>A PIN typed while the phone asks for the keyring's password now says "Waiting for the keyring", and GalleryCtrl opens by itself after the answer.</p>
