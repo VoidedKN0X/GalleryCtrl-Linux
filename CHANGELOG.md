@@ -4,6 +4,10 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-31)
+
+**Fixed:** **Videos of some sizes no longer stop the app.** On the Fairphone 6, jumping in a video of for example 640x352, 640x480 or 1920x800 could make the app hang and close, because the phone's video decoder can't take a jump at such sizes. These videos now play without that decoder, and their small pictures come again. When a video stops all the same, the app says so, and "Try again" goes on at the same place. After a window to save a file, the app could now and then close by itself; that is fixed. Tested on a Fairphone 6 with made-up videos (640x352, 640x480, 1920x800 and 4K HEVC): the small pictures, playing, a jump, the end and starting over; the update from 1.0.23 with a PIN, a wrong and the right PIN. On a PC with the phone's system: the message and "Try again", a video in the vault, and 400 starts with and without a PIN. Not tried: a video from every camera.
+
 ## v1.0.23 (2026-12-30)
 
 **Fixed: "Forgot PIN?" asks the keyring first.** When the keyring's password question was closed or not answered, everything in the vault was already deleted although the app lock stayed on. Now nothing is erased until the keyring is open.
