@@ -13,6 +13,7 @@ use gtk::glib;
 
 use crate::i18n::t;
 use crate::media::hand::Hand;
+use crate::media::still::Still;
 use crate::media::video::{self, Src};
 use crate::ui::util;
 use crate::ui::widgets::*;
@@ -59,6 +60,10 @@ struct Inner {
     software: bool,
     /// The last place it was seen at, in ms.
     at: Cell<u64>,
+    /// Whether it played when it stopped by itself: "Try again" goes on like that.
+    played: Cell<bool>,
+    /// Whether the picture comes after a jump.
+    still: Still,
     words: gtk::Label,
     stopped: gtk::Box,
     tick: RefCell<Option<glib::SourceId>>,
@@ -109,9 +114,27 @@ impl Film {
             if let Some(p) = &i.hand {
                 p.set_state(gst::State::Paused);
             }
+            i.played.set(plays);
             i.shows(false);
             i.play.set_sensitive(false);
             i.stopped.set_visible(true);
+        }
+    }
+
+    /// The picture of a jump to [to] doesn't come. (On another device it may just take long: a folder can be one.)
+    fn no_picture(self: &Rc<Self>, i: Rc<Inner>, to: u64) {
+        let film = Rc::downgrade(self);
+        let stops = move |here: bool| {
+            if let Some(film) = film.upgrade().filter(|f| here && !i.stopped.is_visible() && f.now.borrow().as_ref().is_some_and(|n| Rc::ptr_eq(n, &i))) {
+                i.at.set(to);
+                film.trouble(false);
+            }
+        };
+        match &self.src {
+            Src::Vault(_) => stops(true),
+            Src::File(p) => gtk::gio::File::for_path(p).query_filesystem_info_async("filesystem::remote", glib::Priority::DEFAULT, gtk::gio::Cancellable::NONE, move |r| {
+                stops(r.is_ok_and(|i| !i.boolean("filesystem::remote")))
+            }),
         }
     }
 
@@ -152,7 +175,8 @@ impl Film {
         let me = Rc::downgrade(self);
         again.connect_clicked(move |_| {
             if let Some(me) = me.upgrade() {
-                me.again(true);
+                let plays = me.now.borrow().as_ref().is_some_and(|i| i.played.get());
+                me.again(plays);
             }
         });
         root.append(&over);
@@ -199,7 +223,7 @@ impl Film {
         root.append(&row);
         let frame_ms = fps.filter(|f| (1.0..=480.0).contains(f)).map(|f| (1000.0 / f) as u64).unwrap_or(33).max(1);
         let hand = pipeline.as_ref().and_then(Hand::new);
-        let inner = Rc::new(Inner { pipeline, hand, play, plays: Cell::new(false), seek, time, speed: Cell::new(1.0), speed_button, frame_ms: Cell::new(frame_ms), seeking: Cell::new(false), ended: Cell::new(false), alive: Cell::new(true), software, at: Cell::new(0), words, stopped, tick: RefCell::new(None), bus: RefCell::new(None) });
+        let inner = Rc::new(Inner { pipeline, hand, play, plays: Cell::new(false), seek, time, speed: Cell::new(1.0), speed_button, frame_ms: Cell::new(frame_ms), seeking: Cell::new(false), ended: Cell::new(false), alive: Cell::new(true), software, at: Cell::new(0), played: Cell::new(false), still: Still::default(), words, stopped, tick: RefCell::new(None), bus: RefCell::new(None) });
         if inner.pipeline.is_none() {
             inner.words.set_visible(true);
             for w in [inner.play.clone().upcast::<gtk::Widget>(), back.clone().upcast(), fwd.clone().upcast(), inner.speed_button.clone().upcast()] {
@@ -278,6 +302,9 @@ impl Film {
                     film.trouble(false);
                 }
             }
+            if !software && !me.stopped.is_visible() && let Some(to) = me.pipeline.as_ref().and_then(|pb| me.still.never(pb, me.in_front())) && let Some(film) = film.upgrade() {
+                film.no_picture(me, to);
+            }
             glib::ControlFlow::Continue
         });
         inner.tick.replace(Some(id));
@@ -346,8 +373,13 @@ impl Inner {
         self.hand.as_ref()?.place.duration().map(|ms| ms as u64)
     }
 
+    fn in_front(&self) -> bool {
+        self.play.is_mapped() && self.play.root().and_downcast::<gtk::Window>().is_some_and(|w| w.is_active() && !w.is_suspended())
+    }
+
     fn seek_ms(&self, ms: u64, accurate: bool) {
         let Some(p) = &self.hand else { return };
+        self.still.jump(ms);
         p.seek_with(ms as i64, self.speed.get(), if accurate { gst::SeekFlags::ACCURATE } else { gst::SeekFlags::KEY_UNIT });
     }
 
@@ -395,7 +427,7 @@ impl Inner {
     }
 
     fn update(&self) {
-        if !self.alive.get() || self.seeking.get() {
+        if !self.alive.get() || self.seeking.get() || self.stopped.is_visible() {
             return;
         }
         let (Some(pos), Some(d)) = (self.position_ms(), self.duration_ms()) else { return };
