@@ -23,9 +23,20 @@ fn speed_label(s: f64) -> String {
     if s.fract() == 0.0 { format!("{}×", s as i64) } else { format!("{s}×") }
 }
 
+/// For how long the player may be at one thing; then the film hangs (the phone's video decoder can, at a jump).
+const HANGS_MS: i64 = 10_000;
+
 pub struct Player {
     pub root: gtk::Box,
-    inner: Rc<Inner>,
+    film: Rc<Film>,
+}
+
+/// The film, and what plays it now: when that stops, it's opened again without the phone's video decoder.
+struct Film {
+    root: gtk::Box,
+    src: Src,
+    fps: Option<f64>,
+    now: RefCell<Option<Rc<Inner>>>,
 }
 
 struct Inner {
@@ -44,12 +55,83 @@ struct Inner {
     seeking: Cell<bool>,
     ended: Cell<bool>,
     alive: Cell<bool>,
+    /// Decoded without the phone's video chip.
+    software: bool,
+    /// The last place it was seen at, in ms.
+    at: Cell<u64>,
+    words: gtk::Label,
+    stopped: gtk::Box,
     tick: RefCell<Option<glib::SourceId>>,
     bus: RefCell<Option<gst::bus::BusWatchGuard>>,
 }
 
 impl Player {
     pub fn new(src: Src, fps: Option<f64>) -> Player {
+        let root = vbox(0);
+        root.set_vexpand(true);
+        let film = Rc::new(Film { root: root.clone(), src, fps, now: RefCell::new(None) });
+        film.open(false);
+        Player { root, film }
+    }
+
+    pub fn playing(&self) -> bool {
+        self.film.now.borrow().as_ref().is_some_and(|i| i.playing())
+    }
+
+    pub fn set_active(&self, on: bool) {
+        if let Some(i) = &*self.film.now.borrow() {
+            i.set_active(on);
+        }
+    }
+
+    pub fn stop(&self) {
+        if let Some(i) = self.film.now.take() {
+            i.stop();
+        }
+    }
+}
+
+impl Film {
+    /// Something is wrong with what plays now. [ended]: with an error; otherwise it hangs.
+    fn trouble(self: &Rc<Self>, ended: bool) {
+        let Some(i) = self.now.borrow().clone() else { return };
+        let plays = i.playing();
+        if ended {
+            i.shows(false);
+            i.play.set_sensitive(false);
+        }
+        if i.software {
+            i.words.set_visible(ended);
+        } else if ended && i.at.get() == 0 {
+            // It didn't even start: perhaps only the phone's decoder can't.
+            self.again(plays);
+        } else {
+            if let Some(p) = &i.hand {
+                p.set_state(gst::State::Paused);
+            }
+            i.shows(false);
+            i.play.set_sensitive(false);
+            i.stopped.set_visible(true);
+        }
+    }
+
+    /// Opens it where it was, without the phone's video decoder.
+    fn again(self: &Rc<Self>, plays: bool) {
+        let Some(old) = self.now.take() else { return };
+        // (One that hangs is let go of on its own thread, however long that takes.)
+        old.stop();
+        self.open(true);
+        let Some(i) = self.now.borrow().clone() else { return };
+        i.speed.set(old.speed.get());
+        i.speed_button.set_label(&speed_label(old.speed.get()));
+        i.set_active(plays);
+        if old.at.get() > 0 || old.speed.get() != 1.0 {
+            i.seek_ms(old.at.get(), true);
+        }
+    }
+
+    fn open(self: &Rc<Self>, software: bool) {
+        let (src, fps) = (&self.src, self.fps);
         let root = vbox(8);
         root.set_vexpand(true);
         root.set_valign(gtk::Align::Fill);
@@ -57,8 +139,24 @@ impl Player {
         let words = gtk::Label::builder().label(t("This video can't be played: it's damaged, or of a kind this phone can't play. The file is kept.")).wrap(true).justify(gtk::Justification::Center).halign(gtk::Align::Center).valign(gtk::Align::Center).margin_start(32).margin_end(32).can_target(false).visible(false).css_classes(["cant-show"]).build();
         let over = gtk::Overlay::builder().child(&picture).hexpand(true).vexpand(true).build();
         over.add_overlay(&words);
+        let stopped = vbox(12);
+        stopped.set_halign(gtk::Align::Center);
+        stopped.set_valign(gtk::Align::Center);
+        stopped.set_visible(false);
+        stopped.set_margin_start(16);
+        stopped.set_margin_end(16);
+        stopped.append(&gtk::Label::builder().label(t("The video stopped.")).wrap(true).justify(gtk::Justification::Center).css_classes(["cant-show"]).build());
+        let again = gtk::Button::builder().label(t("Try again")).css_classes(["pill", "suggested-action"]).halign(gtk::Align::Center).build();
+        stopped.append(&again);
+        over.add_overlay(&stopped);
+        let me = Rc::downgrade(self);
+        again.connect_clicked(move |_| {
+            if let Some(me) = me.upgrade() {
+                me.again(true);
+            }
+        });
         root.append(&over);
-        let pipeline = video::playbin(&src);
+        let pipeline = video::playbin(src, software);
         if let Some(pb) = &pipeline {
             match gst::ElementFactory::make("gtk4paintablesink").build() {
                 Ok(sink) => {
@@ -101,9 +199,9 @@ impl Player {
         root.append(&row);
         let frame_ms = fps.filter(|f| (1.0..=480.0).contains(f)).map(|f| (1000.0 / f) as u64).unwrap_or(33).max(1);
         let hand = pipeline.as_ref().and_then(Hand::new);
-        let inner = Rc::new(Inner { pipeline, hand, play, plays: Cell::new(false), seek, time, speed: Cell::new(1.0), speed_button, frame_ms: Cell::new(frame_ms), seeking: Cell::new(false), ended: Cell::new(false), alive: Cell::new(true), tick: RefCell::new(None), bus: RefCell::new(None) });
+        let inner = Rc::new(Inner { pipeline, hand, play, plays: Cell::new(false), seek, time, speed: Cell::new(1.0), speed_button, frame_ms: Cell::new(frame_ms), seeking: Cell::new(false), ended: Cell::new(false), alive: Cell::new(true), software, at: Cell::new(0), words, stopped, tick: RefCell::new(None), bus: RefCell::new(None) });
         if inner.pipeline.is_none() {
-            words.set_visible(true);
+            inner.words.set_visible(true);
             for w in [inner.play.clone().upcast::<gtk::Widget>(), back.clone().upcast(), fwd.clone().upcast(), inner.speed_button.clone().upcast()] {
                 w.set_sensitive(false);
             }
@@ -144,7 +242,7 @@ impl Player {
             glib::Propagation::Proceed
         });
         if let Some(bus) = inner.pipeline.as_ref().and_then(|p| p.bus()) {
-            let me = Rc::downgrade(&inner);
+            let (me, film) = (Rc::downgrade(&inner), Rc::downgrade(self));
             let g = bus.add_watch_local(move |_, msg| {
                 let Some(me) = me.upgrade() else { return glib::ControlFlow::Break };
                 match msg.view() {
@@ -156,9 +254,14 @@ impl Player {
                         me.shows(false);
                     }
                     gst::MessageView::Error(_) => {
-                        me.shows(false);
-                        me.play.set_sensitive(false);
-                        words.set_visible(true);
+                        // (Not from in here: this watch goes with what it's about.)
+                        let film = film.clone();
+                        glib::idle_add_local_once(move || {
+                            if let Some(film) = film.upgrade().filter(|f| f.now.borrow().as_ref().is_some_and(|i| Rc::ptr_eq(i, &me))) {
+                                film.trouble(true);
+                            }
+                        });
+                        return glib::ControlFlow::Break;
                     }
                     _ => {}
                 }
@@ -166,44 +269,47 @@ impl Player {
             });
             inner.bus.replace(g.ok());
         }
-        let me = Rc::downgrade(&inner);
+        let (me, film) = (Rc::downgrade(&inner), Rc::downgrade(self));
         let id = glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
             let Some(me) = me.upgrade() else { return glib::ControlFlow::Break };
             me.update();
+            if !software && !me.stopped.is_visible() && me.hand.as_ref().is_some_and(|h| h.stuck_ms() > HANGS_MS) {
+                if let Some(film) = film.upgrade() {
+                    film.trouble(false);
+                }
+            }
             glib::ControlFlow::Continue
         });
         inner.tick.replace(Some(id));
-        Player { root, inner }
-    }
-
-    pub fn playing(&self) -> bool {
-        self.inner.playing()
-    }
-
-    pub fn set_active(&self, on: bool) {
-        let Some(p) = &self.inner.hand else { return };
-        if on {
-            p.set_state(gst::State::Playing);
-            self.inner.shows(true);
-        } else {
-            p.set_state(gst::State::Paused);
-            self.inner.shows(false);
+        while let Some(c) = self.root.first_child() {
+            self.root.remove(&c);
         }
-    }
-
-    pub fn stop(&self) {
-        self.inner.alive.set(false);
-        if let Some(id) = self.inner.tick.borrow_mut().take() {
-            id.remove();
-        }
-        self.inner.bus.replace(None);
-        if let Some(p) = &self.inner.hand {
-            p.set_state(gst::State::Null);
-        }
+        self.root.append(&root);
+        self.now.replace(Some(inner));
     }
 }
 
 impl Inner {
+    fn set_active(&self, on: bool) {
+        let Some(p) = &self.hand else { return };
+        if self.stopped.is_visible() {
+            return;
+        }
+        p.set_state(if on { gst::State::Playing } else { gst::State::Paused });
+        self.shows(on);
+    }
+
+    fn stop(&self) {
+        self.alive.set(false);
+        if let Some(id) = self.tick.borrow_mut().take() {
+            id.remove();
+        }
+        self.bus.replace(None);
+        if let Some(p) = &self.hand {
+            p.set_state(gst::State::Null);
+        }
+    }
+
     fn playing(&self) -> bool {
         self.plays.get()
     }
@@ -273,11 +379,29 @@ impl Inner {
         self.seek_ms(to, true);
     }
 
+    /// Test builds only (GALLERYCTRL_TEST_FILM=hang or error): it goes wrong as the phone's video decoder can.
+    #[cfg(feature = "testhooks")]
+    fn goes_wrong(&self, pos: u64) {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        let how = crate::test_env("GALLERYCTRL_TEST_FILM").unwrap_or_default();
+        let Some(hand) = self.hand.as_ref().filter(|_| pos > 3000 && !how.is_empty()) else { return };
+        ONCE.call_once(|| {
+            hand.run(move |pb| match (how.as_str(), pb.bus()) {
+                ("hang", _) => std::thread::sleep(std::time::Duration::from_secs(60)),
+                (_, Some(bus)) => drop(bus.post(gst::message::Error::builder(gst::CoreError::Failed, "Resource busy").src(pb).build())),
+                _ => {}
+            });
+        });
+    }
+
     fn update(&self) {
         if !self.alive.get() || self.seeking.get() {
             return;
         }
         let (Some(pos), Some(d)) = (self.position_ms(), self.duration_ms()) else { return };
+        self.at.set(pos);
+        #[cfg(feature = "testhooks")]
+        self.goes_wrong(pos);
         if d > 0 {
             self.seek.set_value(pos as f64 / d as f64);
         }

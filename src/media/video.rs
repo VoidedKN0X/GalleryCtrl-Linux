@@ -109,12 +109,14 @@ pub enum Src {
     Vault(Arc<Mutex<ChunkedReader>>),
 }
 
-/// A playbin for [src] ("appsrc://" fed from the vault file for vault videos).
-pub fn playbin(src: &Src) -> Option<gst::Element> {
+/// A playbin for [src] ("appsrc://" fed from the vault file for vault videos). [software]: without the phone's video
+/// decoder.
+pub fn playbin(src: &Src, software: bool) -> Option<gst::Element> {
     if !init() {
         return None;
     }
     let pb = gst::ElementFactory::make("playbin").build().ok()?;
+    crate::media::hwseek::watch(&pb, software);
     match src {
         Src::File(p) => pb.set_property("uri", uri(p)),
         Src::Vault(r) => {
@@ -133,7 +135,8 @@ pub fn playbin(src: &Src) -> Option<gst::Element> {
 
 /// A still frame from a video, at most [max_edge] pixels on its longer side, upright.
 pub fn frame(src: &Src, max_edge: u32) -> Option<gdk::Texture> {
-    let pb = playbin(src)?;
+    // (One small picture: the chip hangs on some films at the jump, and has room for a few at a time only.)
+    let pb = playbin(src, true)?;
     let sink = gst_app::AppSink::builder().caps(&gst::Caps::builder("video/x-raw").field("format", "RGBA").build()).sync(false).build();
     pb.set_property("video-sink", &sink);
     if let Ok(flip) = gst::ElementFactory::make("videoflip").property_from_str("video-direction", "auto").build() {

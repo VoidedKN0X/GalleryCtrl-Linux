@@ -3,6 +3,8 @@ pub mod decode;
 pub mod duplicates;
 pub mod edits;
 pub mod hand;
+#[allow(dead_code)]
+pub mod hwseek;
 pub mod library;
 pub mod meta;
 pub mod mime;
