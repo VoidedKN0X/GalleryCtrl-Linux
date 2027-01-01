@@ -95,6 +95,12 @@
   </screenshots>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.26" date="2027-01-01">
+      <description>
+        <p>Enter goes on in the vault's password windows. When you save a copy of the vault or bring one back, Enter did nothing after the password. Now it does what the button does, once the password is right to go on with.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/GalleryCtrl-Linux/releases/tag/v1.0.26</url>
+    </release>
     <release version="1.0.25" date="2026-12-31">
       <description>
         <p>Small videos of a simple kind, as many chat apps make them, no longer stand still after a jump. On the Fairphone 6, in 1.0.24, the picture of such a video stopped for good when you jumped in it or when it started over, because the phone's video decoder can't take a jump there. The processor plays them now. If the picture of another video on this phone stays away for 10 seconds after a jump, the app says so, and "Try again" goes on at the place you jumped to; a paused video stays paused. All of this was only seen on a Fairphone 6 with made-up films: small ones of this kind with a jump, the end and starting over; the fault brought about on purpose, with the message and "Try again", playing and paused; a usual video, which still plays with the phone's decoder; the update from 1.0.24 with a PIN, a wrong and the right PIN. On a PC with the phone's system: a picture that never comes, one that comes after 5 seconds, a video closed in between, and 400 starts with and without a PIN. Not tried: a video from a real chat app.</p>

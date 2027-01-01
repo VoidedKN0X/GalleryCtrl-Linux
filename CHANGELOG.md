@@ -4,6 +4,17 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2027-01-01)
+
+**Fixed:** **Enter goes on in the vault's password windows.** When you save a copy of the vault or bring one back, Enter did nothing after the password. Now it does what the button does, once the password is right to go on with.
+
+- The photo details write 4,2 mm with a comma in Dutch, French and German.
+- Long German words break where a syllable ends.
+- A file read at the very moment it is saved for the first time no longer counts as damaged.
+
+
+Tested on a PC in the phone's system (PIN after a damaged and a missing lock file, locked starts from cold, all pages in German with larger text, a vault copy saved, a wrong and the right password, and brought back). On a Fairphone 6: the update from 1.0.25 with a PIN, a wrong and the right one, locked again when covered. Not tried: two starts at exactly the same moment outside the automatic tests.
+
 ## v1.0.25 (2026-12-31)
 
 **Fixed:** **Small videos of a simple kind, as many chat apps make them, no longer stand still after a jump.** On the Fairphone 6, in 1.0.24, the picture of such a video stopped for good when you jumped in it or when it started over, because the phone's video decoder can't take a jump there. The processor plays them now. If the picture of another video on this phone stays away for 10 seconds after a jump, the app says so, and "Try again" goes on at the place you jumped to; a paused video stays paused. All of this was only seen on a Fairphone 6 with made-up films: small ones of this kind with a jump, the end and starting over; the fault brought about on purpose, with the message and "Try again", playing and paused; a usual video, which still plays with the phone's decoder; the update from 1.0.24 with a PIN, a wrong and the right PIN. On a PC with the phone's system: a picture that never comes, one that comes after 5 seconds, a video closed in between, and 400 starts with and without a PIN. Not tried: a video from a real chat app.
