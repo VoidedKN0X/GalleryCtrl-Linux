@@ -116,6 +116,11 @@ pub fn size(bytes: u64) -> String {
     format!("{s} {}", units[u])
 }
 
+/// A number with the phone's decimal mark ("1,5" in Dutch, French and German).
+pub fn decimal(s: &str) -> String {
+    if lang() == "en" { s.to_string() } else { s.replace('.', ",") }
+}
+
 /// Today's date as yyyy-mm-dd (file names).
 pub fn today_iso() -> String {
     glib::DateTime::now_local().ok().and_then(|d| d.format("%Y-%m-%d").ok()).map(|s| s.to_string()).unwrap_or_default()

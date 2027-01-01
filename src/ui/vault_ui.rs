@@ -323,6 +323,14 @@ fn password_row(title: &str) -> adw::PasswordEntryRow {
     r
 }
 
+/// Enter in a password field does what the button does (`ok` off: nothing).
+fn enter_goes_on(d: &adw::AlertDialog, rows: &[&adw::PasswordEntryRow]) {
+    d.set_default_response(Some("ok"));
+    for r in rows {
+        r.set_activates_default(true);
+    }
+}
+
 /// A small dialog that stays while a copy is written or read.
 fn busy(win: &Window, text: &str) -> (adw::Dialog, gtk::Label) {
     let l = label(text, &["dim-label"]);
@@ -369,6 +377,7 @@ fn export(win: &Window) {
         })
     };
     check();
+    enter_goes_on(&d, &[&pw, &again]);
     for r in [&pw, &again] {
         let c = check.clone();
         r.connect_changed(move |_| c());
@@ -444,6 +453,7 @@ fn import_password(win: &Window, file: std::path::PathBuf) {
     d.add_responses(&[("cancel", t("Cancel")), ("ok", t("Bring in"))]);
     d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
     d.set_close_response("cancel");
+    enter_goes_on(&d, &[&pw]);
     if let Ok(v) = crate::test_env("GALLERYCTRL_VAULT_PW") {
         pw.set_text(&v);
     }

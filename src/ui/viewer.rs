@@ -680,7 +680,7 @@ pub fn info_sheet(win: &Window, item: &MediaItem) {
                 parts.push(format!("ISO {iso}"));
             }
             if let Some(fl) = e.focal {
-                parts.push(format!("{fl:.1} mm"));
+                parts.push(crate::ui::util::decimal(&format!("{fl:.1} mm")));
             }
             if !parts.is_empty() {
                 row(t("Exposure"), &parts.join(" · "));
@@ -695,5 +695,5 @@ pub fn info_sheet(win: &Window, item: &MediaItem) {
 
 fn trim_num(x: f64) -> String {
     let s = format!("{x:.1}");
-    s.strip_suffix(".0").map(|s| s.to_string()).unwrap_or(s)
+    crate::ui::util::decimal(s.strip_suffix(".0").unwrap_or(&s))
 }
