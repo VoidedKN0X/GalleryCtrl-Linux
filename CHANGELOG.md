@@ -4,6 +4,15 @@ What changed in each release of GalleryCtrl for Linux, newest first. Every relea
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.GalleryCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.27 (2027-01-02)
+
+**Fixed**
+
+- With the phone on its side and the keyboard open there is only a low strip left for the app. The field you type in now stays in sight there in more cases, also with very large text
+- A newer library for the connection with the phone's keyring, where the app keeps its keys
+
+Tested on a PC with the phone's system and made-up pictures: pictures moved into the vault and out again, a backup of the vault with a wrong and the right password; 400 starts with and without a PIN. On a Fairphone 6: the update from 1.0.26 with a PIN, a wrong and the right PIN, five starts while locked. Not tried: a large library.
+
 ## v1.0.26 (2027-01-01)
 
 **Fixed:** **Enter goes on in the vault's password windows.** When you save a copy of the vault or bring one back, Enter did nothing after the password. Now it does what the button does, once the password is right to go on with.
